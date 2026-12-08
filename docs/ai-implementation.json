@@ -1,0 +1,117 @@
+{
+  "$comment": "Specification of the speech-to-text (AI) implementation. Everything runs locally and offline; no paid or cloud AI services are used.",
+  "engine": {
+    "name": "FFmpeg whisper audio filter",
+    "ffmpegMinVersion": "8.0",
+    "buildRequirement": "--enable-whisper (e.g. gyan.dev 'full' Windows build, tested with 9.1)",
+    "backend": "whisper.cpp (linked into FFmpeg)",
+    "license": "FFmpeg LGPL/GPL; whisper.cpp MIT; Whisper model weights MIT"
+  },
+  "model": {
+    "default": "ggml-base.en",
+    "file": "backend/models/ggml-base.en.bin",
+    "sizeMB": 142,
+    "language": "en",
+    "source": "https://huggingface.co/ggerganov/whisper.cpp",
+    "download": "npm run models:download [-- tiny.en | small.en | medium.en]",
+    "alternatives": [
+      { "name": "ggml-tiny.en", "sizeMB": 75, "tradeoff": "fastest, lowest accuracy" },
+      {
+        "name": "ggml-small.en",
+        "sizeMB": 466,
+        "tradeoff": "about 2–3x slower than base, more accurate"
+      },
+      {
+        "name": "ggml-medium.en",
+        "sizeMB": 1500,
+        "tradeoff": "best accuracy, needs a GPU for practical speed"
+      }
+    ],
+    "optionalVad": {
+      "file": "ggml-silero-v5.1.2.bin",
+      "enabledBy": "WHISPER_VAD_MODEL_PATH",
+      "defaultEnabled": false,
+      "reason": "Same output on the test clip but about 14x slower on CPU"
+    }
+  },
+  "pipeline": [
+    {
+      "stage": "probe",
+      "when": "at upload time",
+      "command": "ffprobe -v error -print_format json -show_format -show_streams <file>",
+      "rejects": ["MEDIA_CORRUPTED", "NO_AUDIO_STREAM"]
+    },
+    {
+      "stage": "preparing_playback",
+      "command": "ffmpeg -i <src> -map 0:v:0 -c:v copy|libx264 -map 0:a:0 -c:a copy|aac -movflags +faststart <dst>.mp4|.m4a",
+      "skippedWhen": "the source format is already playable in browsers",
+      "onFailure": "logged and ignored (graceful degradation)"
+    },
+    {
+      "stage": "extracting_audio",
+      "command": "ffmpeg -i <src> -map 0:a:0 -vn [-af highpass=f=80,dynaudnorm=f=150:g=15] -ac 1 -ar 16000 -c:a pcm_s16le -f segment -segment_time 120 -segment_list chunks.csv chunk_%05d.wav",
+      "output": "16 kHz mono 16-bit PCM chunks + CSV list with exact start/end times"
+    },
+    {
+      "stage": "transcribing",
+      "perChunk": true,
+      "command": "ffmpeg -i chunk_NNNNN.wav -af whisper=model=<model>:language=en:queue=20:use_gpu=false:format=json:destination=<chunk>.segments.jsonl -f null -",
+      "outputFormat": "JSON Lines: {\"start\": ms, \"end\": ms, \"text\": string}",
+      "progressSource": "stderr lines 'run transcription at <ms> ms'",
+      "checkpoint": "segments + chunks_completed committed in one SQL transaction per chunk"
+    },
+    {
+      "stage": "post_processing",
+      "steps": [
+        "strip sound annotations: [BLANK_AUDIO], (music), *sigh*, ♪",
+        "collapse whitespace; drop punctuation-only segments",
+        "drop consecutive duplicate lines (hallucination loops), including across chunk boundaries",
+        "add chunk offset; clamp to chunk end; repair inverted ranges"
+      ]
+    },
+    {
+      "stage": "finalizing",
+      "steps": ["materialise full_text, segment_count, word_count", "mark job completed"]
+    }
+  ],
+  "parameters": {
+    "WHISPER_WINDOW_SECONDS": {
+      "default": 20,
+      "range": "3-30",
+      "effect": "inference window; larger gives more context, better sentence segmentation and fewer runs"
+    },
+    "CHUNK_SECONDS": {
+      "default": 120,
+      "effect": "checkpoint and partial-result granularity; keep it a multiple of the window"
+    },
+    "AUDIO_ENHANCE": {
+      "default": true,
+      "effect": "high-pass and dynamic loudness normalisation for poor recordings"
+    },
+    "WHISPER_USE_GPU": {
+      "default": false,
+      "effect": "enable on CUDA/Metal/Vulkan-capable FFmpeg builds for 10-30x real-time speed"
+    },
+    "QUEUE_CONCURRENCY": {
+      "default": 1,
+      "effect": "parallel whisper processes (each uses several CPU threads)"
+    },
+    "PROCESS_TIMEOUT_MINUTES": {
+      "default": 120,
+      "effect": "hard kill for a single FFmpeg invocation"
+    }
+  },
+  "measuredPerformance": {
+    "hardware": "Intel i7-9750H (6C/12T), no GPU, Windows 11",
+    "model": "ggml-base.en",
+    "results": [
+      { "input": "15.7 s WAV", "wallTimeSeconds": 5, "realTimeFactor": 0.32 },
+      { "input": "125 s MP3", "wallTimeSeconds": 33, "realTimeFactor": 0.26, "peakMemoryMB": 302 }
+    ]
+  },
+  "outputs": {
+    "storage": "transcript_segments (start_ms, end_ms, text) per transcript",
+    "exports": ["json", "srt", "vtt", "txt"],
+    "timestampGranularity": "segment (phrase/sentence)"
+  }
+}
