@@ -8,7 +8,11 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMedia } from '@/hooks/queries/use-media';
-import { useCancelJob, useDeleteMedia, useStartTranscription } from '@/hooks/queries/use-media-mutations';
+import {
+  useCancelJob,
+  useDeleteMedia,
+  useStartTranscription,
+} from '@/hooks/queries/use-media-mutations';
 import { useTranscript } from '@/hooks/queries/use-transcript';
 import { ApiError, getErrorMessage } from '@/lib/api/api-error';
 import { isActiveStatus } from '@/utils/media-status';
@@ -84,7 +88,11 @@ export function MediaDetailPage() {
       <Alert
         tone="danger"
         title="Couldn't load this file"
-        action={<Button size="sm" onClick={() => mediaQuery.refetch()}>Retry</Button>}
+        action={
+          <Button size="sm" onClick={() => mediaQuery.refetch()}>
+            Retry
+          </Button>
+        }
       >
         {getErrorMessage(mediaQuery.error)}
       </Alert>
@@ -150,7 +158,8 @@ export function MediaDetailPage() {
         title="Delete this file?"
         description={
           <>
-            <span className="font-medium text-fg">{media.name}</span> and its transcript will be permanently removed.
+            <span className="font-medium text-fg">{media.name}</span> and its transcript will be
+            permanently removed.
           </>
         }
         confirmLabel="Delete"

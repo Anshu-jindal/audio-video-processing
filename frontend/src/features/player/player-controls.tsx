@@ -37,7 +37,8 @@ export function PlayerControls({
   onToggleCaptions,
   onToggleFullscreen,
 }: PlayerControlsProps) {
-  const VolumeIcon = state.muted || state.volume === 0 ? VolumeX : state.volume < 0.5 ? Volume1 : Volume2;
+  const VolumeIcon =
+    state.muted || state.volume === 0 ? VolumeX : state.volume < 0.5 ? Volume1 : Volume2;
   const disabled = !state.ready;
   const iconTone = tone;
 
@@ -58,7 +59,11 @@ export function PlayerControls({
           onClick={controls.toggle}
           disabled={disabled}
         >
-          {state.playing ? <Pause className="size-5 fill-current" /> : <Play className="size-5 fill-current" />}
+          {state.playing ? (
+            <Pause className="size-5 fill-current" />
+          ) : (
+            <Play className="size-5 fill-current" />
+          )}
         </IconButton>
 
         <IconButton
@@ -86,12 +91,18 @@ export function PlayerControls({
             tone === 'inverted' ? 'text-white/90' : 'text-fg-muted',
           )}
         >
-          {formatClock(state.currentTime)} <span className="opacity-50">/</span> {formatClock(state.duration)}
+          {formatClock(state.currentTime)} <span className="opacity-50">/</span>{' '}
+          {formatClock(state.duration)}
         </span>
 
         <div className="ml-auto flex items-center gap-1">
           <div className="group/volume flex items-center">
-            <IconButton label={state.muted ? 'Unmute (m)' : 'Mute (m)'} tone={iconTone} size="sm" onClick={controls.toggleMute}>
+            <IconButton
+              label={state.muted ? 'Unmute (m)' : 'Mute (m)'}
+              tone={iconTone}
+              size="sm"
+              onClick={controls.toggleMute}
+            >
               <VolumeIcon className="size-4" />
             </IconButton>
             <input
@@ -121,7 +132,9 @@ export function PlayerControls({
                 title="Playback speed"
                 className={cn(
                   'inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium tabular-nums transition-colors',
-                  tone === 'inverted' ? 'text-white/90 hover:bg-white/15' : 'text-fg-muted hover:bg-surface-hover hover:text-fg',
+                  tone === 'inverted'
+                    ? 'text-white/90 hover:bg-white/15'
+                    : 'text-fg-muted hover:bg-surface-hover hover:text-fg',
                 )}
               >
                 <Gauge className="size-3.5" />
@@ -143,12 +156,21 @@ export function PlayerControls({
               onClick={onToggleCaptions}
               aria-pressed={captionsEnabled}
             >
-              {captionsEnabled ? <Captions className="size-4" /> : <CaptionsOff className="size-4" />}
+              {captionsEnabled ? (
+                <Captions className="size-4" />
+              ) : (
+                <CaptionsOff className="size-4" />
+              )}
             </IconButton>
           )}
 
           {onToggleFullscreen && (
-            <IconButton label="Fullscreen (f)" tone={iconTone} size="sm" onClick={onToggleFullscreen}>
+            <IconButton
+              label="Fullscreen (f)"
+              tone={iconTone}
+              size="sm"
+              onClick={onToggleFullscreen}
+            >
               <Maximize className="size-4" />
             </IconButton>
           )}

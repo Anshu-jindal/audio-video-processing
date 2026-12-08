@@ -5,7 +5,10 @@ import { describe, expect, it } from 'vitest';
 import { buildConfig } from '../../src/config/env.js';
 import { getExtension, isSupportedExtension } from '../../src/modules/media/supported-formats.js';
 import { computeRetryDelayMs } from '../../src/modules/queue/retry-policy.js';
-import { overallProgress, ProgressReporter } from '../../src/modules/transcription/pipeline/progress-reporter.js';
+import {
+  overallProgress,
+  ProgressReporter,
+} from '../../src/modules/transcription/pipeline/progress-reporter.js';
 import { isPathInside } from '../../src/shared/utils/fs.js';
 import { parseFfmpegTimestamp } from '../../src/shared/utils/time.js';
 
@@ -95,6 +98,8 @@ describe('buildConfig', () => {
   });
 
   it('reports every invalid variable', () => {
-    expect(() => buildConfig({ PORT: 'abc', QUEUE_CONCURRENCY: '0' })).toThrow(/PORT[\s\S]*QUEUE_CONCURRENCY/);
+    expect(() => buildConfig({ PORT: 'abc', QUEUE_CONCURRENCY: '0' })).toThrow(
+      /PORT[\s\S]*QUEUE_CONCURRENCY/,
+    );
   });
 });

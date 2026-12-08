@@ -58,5 +58,10 @@ function cleanText(text: string): string {
 }
 
 function normalizeForComparison(text: string | null): string | null {
-  return text ? text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim() : null;
+  return text
+    ? text
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}]+/gu, ' ')
+        .trim()
+    : null;
 }

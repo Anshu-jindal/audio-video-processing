@@ -19,7 +19,10 @@ export interface UploadHandle {
  */
 export function uploadMedia(
   file: File,
-  { onProgress, transcribe = true }: { onProgress?: (progress: UploadProgress) => void; transcribe?: boolean } = {},
+  {
+    onProgress,
+    transcribe = true,
+  }: { onProgress?: (progress: UploadProgress) => void; transcribe?: boolean } = {},
 ): UploadHandle {
   const xhr = new XMLHttpRequest();
 

@@ -23,7 +23,11 @@ export interface ExtractAudioOptions {
 }
 
 export interface AudioExtractor {
-  extract(inputPath: string, outputDir: string, options: ExtractAudioOptions): Promise<AudioChunk[]>;
+  extract(
+    inputPath: string,
+    outputDir: string,
+    options: ExtractAudioOptions,
+  ): Promise<AudioChunk[]>;
 }
 
 const SEGMENT_LIST_FILE = 'chunks.csv';
@@ -37,21 +41,24 @@ const ENHANCEMENT_FILTER = 'highpass=f=80,dynaudnorm=f=150:g=15';
 export class FfmpegAudioExtractor implements AudioExtractor {
   constructor(private readonly ffmpegPath: string) {}
 
-  async extract(inputPath: string, outputDir: string, options: ExtractAudioOptions): Promise<AudioChunk[]> {
+  async extract(
+    inputPath: string,
+    outputDir: string,
+    options: ExtractAudioOptions,
+  ): Promise<AudioChunk[]> {
     const { chunkSeconds, enhance, signal, timeoutMs, onProgress } = options;
 
+    // Flag/value pairs are kept on one line for readability.
+    // prettier-ignore
     const args = [
-      '-hide_banner',
-      '-nostdin',
-      '-y',
+      '-hide_banner', '-nostdin', '-y',
       '-v', 'error',
-      '-progress', 'pipe:1',
-      '-nostats',
+      '-progress', 'pipe:1', '-nostats',
       '-i', inputPath,
       // Audio only: drop video/subtitle/data streams, take the first audio track.
-      '-map', '0:a:0',
-      '-vn', '-sn', '-dn',
+      '-map', '0:a:0', '-vn', '-sn', '-dn',
       ...(enhance ? ['-af', ENHANCEMENT_FILTER] : []),
+      // 16 kHz mono 16-bit PCM: exactly what whisper consumes.
       '-ac', '1',
       '-ar', String(WHISPER_SAMPLE_RATE),
       '-c:a', 'pcm_s16le',

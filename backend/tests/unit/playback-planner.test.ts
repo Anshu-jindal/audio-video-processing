@@ -15,7 +15,9 @@ describe('planPlayback', () => {
 
   it('remuxes H.264/AAC inside MKV or MOV without re-encoding', () => {
     for (const extension of ['mkv', 'mov']) {
-      expect(planPlayback({ kind: 'video', extension, audioCodec: 'aac', videoCodec: 'h264' })).toEqual({
+      expect(
+        planPlayback({ kind: 'video', extension, audioCodec: 'aac', videoCodec: 'h264' }),
+      ).toEqual({
         kind: 'video',
         extension: 'mp4',
         videoAction: 'copy',
@@ -25,7 +27,9 @@ describe('planPlayback', () => {
   });
 
   it('transcodes legacy AVI codecs', () => {
-    expect(planPlayback({ kind: 'video', extension: 'avi', audioCodec: 'mp3', videoCodec: 'mpeg4' })).toEqual({
+    expect(
+      planPlayback({ kind: 'video', extension: 'avi', audioCodec: 'mp3', videoCodec: 'mpeg4' }),
+    ).toEqual({
       kind: 'video',
       extension: 'mp4',
       videoAction: 'encode',
@@ -34,14 +38,18 @@ describe('planPlayback', () => {
   });
 
   it('re-encodes only the audio when video is already compatible', () => {
-    expect(planPlayback({ kind: 'video', extension: 'mp4', audioCodec: 'ac3', videoCodec: 'h264' })).toMatchObject({
+    expect(
+      planPlayback({ kind: 'video', extension: 'mp4', audioCodec: 'ac3', videoCodec: 'h264' }),
+    ).toMatchObject({
       videoAction: 'copy',
       audioAction: 'encode',
     });
   });
 
   it('converts browser-unfriendly audio (WMA, AMR) to M4A', () => {
-    expect(planPlayback({ kind: 'audio', extension: 'wma', audioCodec: 'wmav2', videoCodec: null })).toEqual({
+    expect(
+      planPlayback({ kind: 'audio', extension: 'wma', audioCodec: 'wmav2', videoCodec: null }),
+    ).toEqual({
       kind: 'audio',
       extension: 'm4a',
       videoAction: null,

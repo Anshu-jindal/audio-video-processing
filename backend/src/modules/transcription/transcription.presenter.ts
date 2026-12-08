@@ -11,7 +11,8 @@ export function presentJob(job: TranscriptionJob) {
     progress: Math.round(job.progress * 1000) / 1000,
     attempts: job.attempts,
     maxAttempts: job.maxAttempts,
-    chunks: job.chunkCount === null ? null : { total: job.chunkCount, completed: job.chunksCompleted },
+    chunks:
+      job.chunkCount === null ? null : { total: job.chunkCount, completed: job.chunksCompleted },
     model: job.model,
     language: job.language,
     error: job.errorCode ? { code: job.errorCode, message: job.errorMessage } : null,

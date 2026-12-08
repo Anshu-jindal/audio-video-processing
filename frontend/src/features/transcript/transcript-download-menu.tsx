@@ -4,7 +4,13 @@ import { Button } from '@/components/ui/button';
 import { DropdownMenu } from '@/components/ui/dropdown-menu';
 import { transcriptionApi } from '@/lib/api/endpoints';
 
-export function TranscriptDownloadMenu({ mediaId, disabled }: { mediaId: string; disabled?: boolean }) {
+export function TranscriptDownloadMenu({
+  mediaId,
+  disabled,
+}: {
+  mediaId: string;
+  disabled?: boolean;
+}) {
   return (
     <DropdownMenu
       label="Download transcript"

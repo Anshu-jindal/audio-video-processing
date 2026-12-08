@@ -26,7 +26,8 @@ export function planPlayback(media: PlaybackInput): PlaybackPlan | null {
 
   if (media.kind === 'audio') {
     const playable =
-      DIRECT_AUDIO_EXTENSIONS.has(media.extension) && (BROWSER_AUDIO_CODECS.has(audioCodec) || isPcm);
+      DIRECT_AUDIO_EXTENSIONS.has(media.extension) &&
+      (BROWSER_AUDIO_CODECS.has(audioCodec) || isPcm);
 
     if (playable) {
       return null;
@@ -46,7 +47,10 @@ export function planPlayback(media: PlaybackInput): PlaybackPlan | null {
   const webmNative =
     media.extension === 'webm' && ['vp8', 'vp9', 'av1'].includes(media.videoCodec ?? '');
 
-  if (webmNative || (DIRECT_VIDEO_EXTENSIONS.has(media.extension) && videoCompatible && audioCompatibleInMp4)) {
+  if (
+    webmNative ||
+    (DIRECT_VIDEO_EXTENSIONS.has(media.extension) && videoCompatible && audioCompatibleInMp4)
+  ) {
     return null;
   }
 

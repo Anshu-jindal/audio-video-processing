@@ -67,7 +67,8 @@ export function useMediaPlayer() {
   useEffect(() => {
     if (!element) return;
 
-    const patch = (partial: Partial<PlayerState>) => setState((previous) => ({ ...previous, ...partial }));
+    const patch = (partial: Partial<PlayerState>) =>
+      setState((previous) => ({ ...previous, ...partial }));
 
     const readBuffered = () => {
       const { buffered, currentTime } = element;
@@ -99,8 +100,13 @@ export function useMediaPlayer() {
 
     const handlers: Partial<Record<keyof HTMLMediaElementEventMap, () => void>> = {
       loadedmetadata: () =>
-        patch({ ready: true, duration: Number.isFinite(element.duration) ? element.duration : 0, error: null }),
-      durationchange: () => patch({ duration: Number.isFinite(element.duration) ? element.duration : 0 }),
+        patch({
+          ready: true,
+          duration: Number.isFinite(element.duration) ? element.duration : 0,
+          error: null,
+        }),
+      durationchange: () =>
+        patch({ duration: Number.isFinite(element.duration) ? element.duration : 0 }),
       play: () => {
         patch({ playing: true, ended: false });
         stopTicking();
@@ -132,7 +138,13 @@ export function useMediaPlayer() {
           error: MEDIA_ERROR_MESSAGES[element.error?.code ?? 0] ?? 'Playback failed.',
         });
       },
-      emptied: () => setState((previous) => ({ ...INITIAL_STATE, volume: previous.volume, muted: previous.muted, rate: previous.rate })),
+      emptied: () =>
+        setState((previous) => ({
+          ...INITIAL_STATE,
+          volume: previous.volume,
+          muted: previous.muted,
+          rate: previous.rate,
+        })),
     };
 
     const entries = Object.entries(handlers) as [keyof HTMLMediaElementEventMap, () => void][];
@@ -149,7 +161,13 @@ export function useMediaPlayer() {
 
   const controls = useMemo<PlayerControls>(() => {
     const clampTime = (seconds: number) =>
-      Math.max(0, Math.min(seconds, element && Number.isFinite(element.duration) ? element.duration : seconds));
+      Math.max(
+        0,
+        Math.min(
+          seconds,
+          element && Number.isFinite(element.duration) ? element.duration : seconds,
+        ),
+      );
 
     return {
       play: () => void element?.play().catch(() => undefined),

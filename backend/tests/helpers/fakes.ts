@@ -1,11 +1,25 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { AudioChunk, AudioExtractor, ExtractAudioOptions } from '../../src/infrastructure/ffmpeg/audio-extractor.js';
+import type {
+  AudioChunk,
+  AudioExtractor,
+  ExtractAudioOptions,
+} from '../../src/infrastructure/ffmpeg/audio-extractor.js';
 import type { MediaToolingStatus } from '../../src/infrastructure/ffmpeg/ffmpeg-health.js';
-import type { MediaProbeResult, MediaProber } from '../../src/infrastructure/ffmpeg/media-prober.js';
-import type { PlaybackPlan, PlaybackPreparer } from '../../src/infrastructure/ffmpeg/playback-preparer.js';
-import type { RawSegment, TranscribeOptions, Transcriber } from '../../src/infrastructure/ffmpeg/whisper-transcriber.js';
+import type {
+  MediaProbeResult,
+  MediaProber,
+} from '../../src/infrastructure/ffmpeg/media-prober.js';
+import type {
+  PlaybackPlan,
+  PlaybackPreparer,
+} from '../../src/infrastructure/ffmpeg/playback-preparer.js';
+import type {
+  RawSegment,
+  TranscribeOptions,
+  Transcriber,
+} from '../../src/infrastructure/ffmpeg/whisper-transcriber.js';
 import { AppError } from '../../src/shared/errors/app-error.js';
 import { ErrorCode } from '../../src/shared/errors/error-codes.js';
 
@@ -42,7 +56,10 @@ export class FakeProber implements MediaProber {
     }
 
     if (filePath.endsWith('.avi')) {
-      return videoProbe({ containerFormat: 'avi', video: { codec: 'mpeg4', width: 640, height: 360 } });
+      return videoProbe({
+        containerFormat: 'avi',
+        video: { codec: 'mpeg4', width: 640, height: 360 },
+      });
     }
 
     if (filePath.endsWith('.mp4')) {
@@ -62,7 +79,11 @@ export class FakeAudioExtractor implements AudioExtractor {
     public chunkMs = 10_000,
   ) {}
 
-  async extract(_input: string, outputDir: string, options: ExtractAudioOptions): Promise<AudioChunk[]> {
+  async extract(
+    _input: string,
+    outputDir: string,
+    options: ExtractAudioOptions,
+  ): Promise<AudioChunk[]> {
     this.calls += 1;
     options.onProgress?.(this.chunkCount * this.chunkMs);
 
@@ -71,7 +92,12 @@ export class FakeAudioExtractor implements AudioExtractor {
     for (let index = 0; index < this.chunkCount; index += 1) {
       const chunkPath = path.join(outputDir, `chunk_${index}.wav`);
       await writeFile(chunkPath, 'fake-audio');
-      chunks.push({ index, path: chunkPath, startMs: index * this.chunkMs, endMs: (index + 1) * this.chunkMs });
+      chunks.push({
+        index,
+        path: chunkPath,
+        startMs: index * this.chunkMs,
+        endMs: (index + 1) * this.chunkMs,
+      });
     }
 
     return chunks;

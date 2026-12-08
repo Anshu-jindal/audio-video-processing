@@ -38,7 +38,12 @@ export const makeMedia = (overrides: Partial<Media> = {}): Media => ({
     width: null,
     height: null,
   },
-  playback: { url: '/api/media/media-1/content', originalUrl: '', status: 'ready', converted: false },
+  playback: {
+    url: '/api/media/media-1/content',
+    originalUrl: '',
+    status: 'ready',
+    converted: false,
+  },
   status: 'completed',
   latestJob: makeJob(),
   createdAt: '2026-01-01T00:00:00.000Z',

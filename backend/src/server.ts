@@ -17,12 +17,18 @@ async function main(): Promise<void> {
   // The database directory is created by openDatabase(); these are the file-storage roots.
   await Promise.all([config.paths.storage, config.paths.temp, config.paths.import].map(ensureDir));
 
-  const swept = await sweepTempFiles(config.paths.temp, container.repositories.jobs.listActiveIds());
+  const swept = await sweepTempFiles(
+    config.paths.temp,
+    container.repositories.jobs.listActiveIds(),
+  );
   logger.info(swept, 'Temporary files swept');
 
   const health = await container.services.health.getStatus();
   if (health.status !== 'ok') {
-    logger.warn({ checks: health.checks }, 'Starting in degraded mode — transcription may be unavailable');
+    logger.warn(
+      { checks: health.checks },
+      'Starting in degraded mode — transcription may be unavailable',
+    );
   }
 
   const app = createApp(container);

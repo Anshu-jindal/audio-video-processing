@@ -2,7 +2,10 @@ import { Router, type RequestHandler } from 'express';
 
 import type { MediaController } from './media.controller.js';
 
-export function createMediaRouter(controller: MediaController, uploadMiddleware: RequestHandler): Router {
+export function createMediaRouter(
+  controller: MediaController,
+  uploadMiddleware: RequestHandler,
+): Router {
   const router = Router();
 
   router.get('/', controller.list);

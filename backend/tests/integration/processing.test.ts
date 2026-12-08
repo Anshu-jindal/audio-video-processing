@@ -19,7 +19,11 @@ describe('transcription processing', () => {
     const source = path.join(ctx.rootDir, name);
     await writeFile(source, 'fake-bytes');
 
-    return ctx.container.services.media.ingestUpload({ path: source, originalName: name, sizeBytes: 10 });
+    return ctx.container.services.media.ingestUpload({
+      path: source,
+      originalName: name,
+      sizeBytes: 10,
+    });
   };
 
   const jobStatus = (jobId: string) => ctx.container.repositories.jobs.findById(jobId)?.status;
@@ -58,7 +62,10 @@ describe('transcription processing', () => {
 
   it('retries a transient failure and resumes from the last completed chunk', async () => {
     // chunk_0 succeeds, chunk_1 fails once, then succeeds on the retry.
-    ctx.fakes.transcriber.transcribe = wrapFailOnCall(ctx.fakes.transcriber.transcribe.bind(ctx.fakes.transcriber), 2);
+    ctx.fakes.transcriber.transcribe = wrapFailOnCall(
+      ctx.fakes.transcriber.transcribe.bind(ctx.fakes.transcriber),
+      2,
+    );
 
     const media = await ingest();
     const job = ctx.container.services.transcription.requestTranscription(media.id);
@@ -89,7 +96,8 @@ describe('transcription processing', () => {
   });
 
   it('gives up after maxAttempts retryable failures', async () => {
-    const transient = () => new AppError(ErrorCode.TRANSCRIPTION_FAILED, 'flaky', { retryable: true });
+    const transient = () =>
+      new AppError(ErrorCode.TRANSCRIPTION_FAILED, 'flaky', { retryable: true });
     ctx.fakes.transcriber.failures.push(transient(), transient(), transient());
 
     const media = await ingest();
@@ -126,7 +134,9 @@ describe('transcription processing', () => {
       // MPEG-4 Part 2 video must be re-encoded; the fake probe reports AAC audio, which is copied.
       { kind: 'video', extension: 'mp4', videoAction: 'encode', audioAction: 'copy' },
     ]);
-    expect(ctx.container.repositories.media.findById(media.id)?.playbackKey).toBe(`${media.id}/playback.mp4`);
+    expect(ctx.container.repositories.media.findById(media.id)?.playbackKey).toBe(
+      `${media.id}/playback.mp4`,
+    );
   });
 
   it('still completes the transcript when playback conversion fails (graceful degradation)', async () => {
@@ -156,7 +166,10 @@ describe('transcription processing', () => {
 });
 
 /** Make the n-th call (1-based) to `fn` throw a retryable error. */
-function wrapFailOnCall<T extends (...args: never[]) => Promise<unknown>>(fn: T, failingCall: number): T {
+function wrapFailOnCall<T extends (...args: never[]) => Promise<unknown>>(
+  fn: T,
+  failingCall: number,
+): T {
   let calls = 0;
 
   return (async (...args: Parameters<T>) => {

@@ -21,7 +21,13 @@ export interface DropdownMenuProps {
 }
 
 /** Lightweight accessible menu: closes on outside click, Escape and selection. */
-export function DropdownMenu({ trigger, items, align = 'end', side = 'bottom', label }: DropdownMenuProps) {
+export function DropdownMenu({
+  trigger,
+  items,
+  align = 'end',
+  side = 'bottom',
+  label,
+}: DropdownMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const id = useId();

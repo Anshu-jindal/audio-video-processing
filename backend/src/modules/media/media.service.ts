@@ -3,7 +3,10 @@ import { stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { MediaProber } from '../../infrastructure/ffmpeg/media-prober.js';
-import { StorageKeys, type StorageProvider } from '../../infrastructure/storage/storage-provider.js';
+import {
+  StorageKeys,
+  type StorageProvider,
+} from '../../infrastructure/storage/storage-provider.js';
 import { AppError } from '../../shared/errors/app-error.js';
 import { ErrorCode } from '../../shared/errors/error-codes.js';
 import { isPathInside, pathExists, removePath } from '../../shared/utils/fs.js';
@@ -67,9 +70,13 @@ export class MediaService {
     }
 
     if (!(await pathExists(absolutePath))) {
-      throw new AppError(ErrorCode.NOT_FOUND, `No file found at '${relativePath}' in the import directory`, {
-        status: 404,
-      });
+      throw new AppError(
+        ErrorCode.NOT_FOUND,
+        `No file found at '${relativePath}' in the import directory`,
+        {
+          status: 404,
+        },
+      );
     }
 
     const info = await stat(absolutePath);
@@ -108,7 +115,9 @@ export class MediaService {
     const key = usePlayback ? (media.playbackKey as string) : media.storageKey;
 
     if (!(await this.storage.exists(key))) {
-      throw new AppError(ErrorCode.NOT_FOUND, 'The media file is missing from storage', { status: 404 });
+      throw new AppError(ErrorCode.NOT_FOUND, 'The media file is missing from storage', {
+        status: 404,
+      });
     }
 
     const extension = getExtension(key);

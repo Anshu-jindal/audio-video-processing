@@ -13,7 +13,13 @@ export interface SeekBarProps {
  * Native range input (keyboard + screen-reader accessible) styled with a layered
  * background: played portion, buffered portion, remaining track.
  */
-export function SeekBar({ currentTime, duration, bufferedEnd, onSeek, tone = 'default' }: SeekBarProps) {
+export function SeekBar({
+  currentTime,
+  duration,
+  bufferedEnd,
+  onSeek,
+  tone = 'default',
+}: SeekBarProps) {
   const safeDuration = duration > 0 ? duration : 0;
   const played = safeDuration ? (currentTime / safeDuration) * 100 : 0;
   const buffered = safeDuration ? (bufferedEnd / safeDuration) * 100 : 0;

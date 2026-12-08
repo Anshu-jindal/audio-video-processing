@@ -4,7 +4,10 @@ import { fileURLToPath } from 'node:url';
 
 import type { Database } from './database.js';
 
-const DEFAULT_MIGRATIONS_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'migrations');
+const DEFAULT_MIGRATIONS_DIR = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  'migrations',
+);
 
 export interface MigrationResult {
   applied: string[];
@@ -14,7 +17,10 @@ export interface MigrationResult {
  * Minimal forward-only migration runner.
  * Each `NNN_name.sql` file runs once, inside a transaction, in lexical order.
  */
-export function runMigrations(db: Database, migrationsDir = DEFAULT_MIGRATIONS_DIR): MigrationResult {
+export function runMigrations(
+  db: Database,
+  migrationsDir = DEFAULT_MIGRATIONS_DIR,
+): MigrationResult {
   db.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
       name       TEXT PRIMARY KEY,
@@ -34,7 +40,9 @@ export function runMigrations(db: Database, migrationsDir = DEFAULT_MIGRATIONS_D
     .sort()
     .filter((file) => !alreadyApplied.has(file));
 
-  const recordMigration = db.prepare('INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)');
+  const recordMigration = db.prepare(
+    'INSERT INTO schema_migrations (name, applied_at) VALUES (?, ?)',
+  );
 
   for (const file of pending) {
     const sql = readFileSync(path.join(migrationsDir, file), 'utf8');

@@ -6,7 +6,12 @@ import { makeJob, makeMedia } from '@/test/fixtures';
 import { renderWithProviders } from '@/test/render';
 import { ProcessingStatusCard } from './processing-status-card';
 
-const handlers = () => ({ onRetry: vi.fn(), onCancel: vi.fn(), retrying: false, cancelling: false });
+const handlers = () => ({
+  onRetry: vi.fn(),
+  onCancel: vi.fn(),
+  retrying: false,
+  cancelling: false,
+});
 
 describe('<ProcessingStatusCard>', () => {
   it('shows progress, the active stage and chunk position while processing', () => {
@@ -24,12 +29,18 @@ describe('<ProcessingStatusCard>', () => {
 
     expect(screen.getByText('55%')).toBeInTheDocument();
     expect(screen.getByText(/Transcribing part 3 of 6/)).toBeInTheDocument();
-    expect(screen.getByRole('progressbar', { name: 'Transcription progress' })).toHaveAttribute('aria-valuenow', '55');
+    expect(screen.getByRole('progressbar', { name: 'Transcription progress' })).toHaveAttribute(
+      'aria-valuenow',
+      '55',
+    );
   });
 
   it('lets the user cancel an active job', async () => {
     const props = handlers();
-    const media = makeMedia({ status: 'queued', latestJob: makeJob({ id: 'job-9', status: 'queued', attempts: 0 }) });
+    const media = makeMedia({
+      status: 'queued',
+      latestJob: makeJob({ id: 'job-9', status: 'queued', attempts: 0 }),
+    });
 
     renderWithProviders(<ProcessingStatusCard media={media} {...props} />);
     await userEvent.click(screen.getByRole('button', { name: /Cancel/ }));
@@ -41,7 +52,11 @@ describe('<ProcessingStatusCard>', () => {
     const props = handlers();
     const media = makeMedia({
       status: 'failed',
-      latestJob: makeJob({ status: 'failed', attempts: 3, error: { code: 'MEDIA_CORRUPTED', message: 'raw' } }),
+      latestJob: makeJob({
+        status: 'failed',
+        attempts: 3,
+        error: { code: 'MEDIA_CORRUPTED', message: 'raw' },
+      }),
     });
 
     renderWithProviders(<ProcessingStatusCard media={media} {...props} />);

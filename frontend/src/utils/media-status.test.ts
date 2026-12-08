@@ -12,12 +12,12 @@ describe('media status helpers', () => {
   });
 
   it('describes progress for each state', () => {
-    expect(describeProgress({ status: 'queued', latestJob: makeJob({ status: 'queued', attempts: 0 }) })).toBe(
-      'Waiting in queue',
-    );
-    expect(describeProgress({ status: 'queued', latestJob: makeJob({ status: 'queued', attempts: 1 }) })).toBe(
-      'Retrying (attempt 2 of 3)',
-    );
+    expect(
+      describeProgress({ status: 'queued', latestJob: makeJob({ status: 'queued', attempts: 0 }) }),
+    ).toBe('Waiting in queue');
+    expect(
+      describeProgress({ status: 'queued', latestJob: makeJob({ status: 'queued', attempts: 1 }) }),
+    ).toBe('Retrying (attempt 2 of 3)');
     expect(
       describeProgress({
         status: 'processing',

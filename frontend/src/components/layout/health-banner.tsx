@@ -10,7 +10,8 @@ export function HealthBanner() {
   let message: string | null = null;
 
   if (isError) {
-    message = 'Cannot reach the API server. Data shown may be out of date — retrying automatically.';
+    message =
+      'Cannot reach the API server. Data shown may be out of date — retrying automatically.';
   } else if (data && !data.capabilities.transcription) {
     const failing = Object.entries(data.checks)
       .filter(([, check]) => !check.ok)
@@ -23,7 +24,9 @@ export function HealthBanner() {
 
   return (
     <div role="alert" className="border-b border-warning/20 bg-warning-soft">
-      <p className="mx-auto max-w-7xl px-4 py-2.5 text-[13px] text-warning sm:px-6 lg:px-8">{message}</p>
+      <p className="mx-auto max-w-7xl px-4 py-2.5 text-[13px] text-warning sm:px-6 lg:px-8">
+        {message}
+      </p>
     </div>
   );
 }

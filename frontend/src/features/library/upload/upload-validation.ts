@@ -1,6 +1,7 @@
 import { formatBytes } from '@/utils/format';
 
 /** Fallback allow-list used until the server's /api/health limits have loaded. */
+// prettier-ignore
 export const DEFAULT_EXTENSIONS = [
   'mp3', 'wav', 'aac', 'm4a', 'flac', 'ogg', 'oga', 'opus', 'wma', 'aiff', 'aif', 'amr',
   'mp4', 'm4v', 'mov', 'avi', 'mkv', 'webm', 'wmv', 'flv', 'mpeg', 'mpg', '3gp', 'ts',

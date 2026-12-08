@@ -15,9 +15,13 @@ export function Pagination({ page, totalPages, total, pageSize, onPageChange }: 
   const to = Math.min(page * pageSize, total);
 
   return (
-    <nav aria-label="Pagination" className="flex items-center justify-between gap-4 border-t border-border px-5 py-3">
+    <nav
+      aria-label="Pagination"
+      className="flex items-center justify-between gap-4 border-t border-border px-5 py-3"
+    >
       <p className="text-xs text-fg-muted tabular-nums">
-        Showing <span className="font-medium text-fg">{from}</span>–<span className="font-medium text-fg">{to}</span> of{' '}
+        Showing <span className="font-medium text-fg">{from}</span>–
+        <span className="font-medium text-fg">{to}</span> of{' '}
         <span className="font-medium text-fg">{total}</span>
       </p>
 

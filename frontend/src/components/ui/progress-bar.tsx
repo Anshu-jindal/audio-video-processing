@@ -11,7 +11,13 @@ export interface ProgressBarProps {
 
 const TONES = { accent: 'bg-accent', success: 'bg-success', danger: 'bg-danger' } as const;
 
-export function ProgressBar({ value, tone = 'accent', size = 'sm', label = 'Progress', className }: ProgressBarProps) {
+export function ProgressBar({
+  value,
+  tone = 'accent',
+  size = 'sm',
+  label = 'Progress',
+  className,
+}: ProgressBarProps) {
   const indeterminate = value === undefined;
   const percent = indeterminate ? 0 : Math.round(Math.min(1, Math.max(0, value)) * 100);
 
@@ -22,7 +28,11 @@ export function ProgressBar({ value, tone = 'accent', size = 'sm', label = 'Prog
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={indeterminate ? undefined : percent}
-      className={cn('w-full overflow-hidden rounded-full bg-surface-muted', size === 'xs' ? 'h-1' : 'h-1.5', className)}
+      className={cn(
+        'w-full overflow-hidden rounded-full bg-surface-muted',
+        size === 'xs' ? 'h-1' : 'h-1.5',
+        className,
+      )}
     >
       <div
         className={cn(

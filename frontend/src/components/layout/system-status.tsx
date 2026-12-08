@@ -16,7 +16,9 @@ export function SystemStatus() {
   return (
     <div
       className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs text-fg-muted"
-      title={data ? `Queue: ${data.queue.running}/${data.queue.concurrency} workers busy` : undefined}
+      title={
+        data ? `Queue: ${data.queue.running}/${data.queue.concurrency} workers busy` : undefined
+      }
     >
       <span className={cn('size-2 rounded-full', state.dot)} aria-hidden />
       <span className="hidden sm:inline">{state.label}</span>

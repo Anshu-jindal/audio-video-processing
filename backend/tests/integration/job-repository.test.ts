@@ -14,7 +14,13 @@ describe('JobRepository (SQLite)', () => {
   let mediaId: string;
 
   const newJob = (forMedia = mediaId) =>
-    jobs.create({ id: randomUUID(), mediaId: forMedia, maxAttempts: 3, model: 'm', language: 'en' });
+    jobs.create({
+      id: randomUUID(),
+      mediaId: forMedia,
+      maxAttempts: 3,
+      model: 'm',
+      language: 'en',
+    });
 
   const insertMedia = () => {
     const id = randomUUID();

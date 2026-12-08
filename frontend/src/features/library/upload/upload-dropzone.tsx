@@ -46,7 +46,9 @@ export function UploadDropzone() {
       onDrop={onDrop}
       className={cn(
         'relative flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-10 text-center transition-colors duration-150',
-        dragging ? 'border-accent bg-accent-soft' : 'border-border-strong bg-surface hover:border-accent/60',
+        dragging
+          ? 'border-accent bg-accent-soft'
+          : 'border-border-strong bg-surface hover:border-accent/60',
       )}
     >
       <div
@@ -62,7 +64,8 @@ export function UploadDropzone() {
         {dragging ? 'Drop to upload' : 'Drag & drop audio or video files'}
       </p>
       <p className="mt-1 text-[13px] text-fg-muted">
-        MP3, WAV, AAC, FLAC, MP4, MOV, MKV, AVI and more · up to {formatBytes(limits.maxBytes, 0)} each
+        MP3, WAV, AAC, FLAC, MP4, MOV, MKV, AVI and more · up to {formatBytes(limits.maxBytes, 0)}{' '}
+        each
       </p>
 
       <Button variant="primary" className="mt-5" onClick={() => inputRef.current?.click()}>

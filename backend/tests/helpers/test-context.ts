@@ -79,7 +79,11 @@ export function createTestContext(env: Record<string, string> = {}): TestContext
 }
 
 /** Poll until `predicate` returns a truthy value (or time out). */
-export async function waitFor<T>(predicate: () => T | Promise<T>, timeoutMs = 5_000, intervalMs = 20): Promise<T> {
+export async function waitFor<T>(
+  predicate: () => T | Promise<T>,
+  timeoutMs = 5_000,
+  intervalMs = 20,
+): Promise<T> {
   const deadline = Date.now() + timeoutMs;
 
   for (;;) {

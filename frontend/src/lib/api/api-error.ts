@@ -31,7 +31,11 @@ export class ApiError extends Error {
   }
 
   static network(): ApiError {
-    return new ApiError('NETWORK_ERROR', 'Unable to reach the server. Check your connection and try again.', 0);
+    return new ApiError(
+      'NETWORK_ERROR',
+      'Unable to reach the server. Check your connection and try again.',
+      0,
+    );
   }
 
   static aborted(): ApiError {

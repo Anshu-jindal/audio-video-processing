@@ -16,12 +16,19 @@ describe('findActiveSegmentIndex', () => {
   });
 
   it('returns -1 before the first segment starts and for empty transcripts', () => {
-    expect(findActiveSegmentIndex([{ id: 0, startMs: 2_000, endMs: 3_000, text: 'x' }], 1_000)).toBe(-1);
+    expect(
+      findActiveSegmentIndex([{ id: 0, startMs: 2_000, endMs: 3_000, text: 'x' }], 1_000),
+    ).toBe(-1);
     expect(findActiveSegmentIndex([], 5_000)).toBe(-1);
   });
 
   it('stays correct for very long transcripts', () => {
-    const many = Array.from({ length: 50_000 }, (_, id) => ({ id, startMs: id * 1000, endMs: id * 1000 + 900, text: '' }));
+    const many = Array.from({ length: 50_000 }, (_, id) => ({
+      id,
+      startMs: id * 1000,
+      endMs: id * 1000 + 900,
+      text: '',
+    }));
 
     expect(findActiveSegmentIndex(many, 31_415_926)).toBe(31_415);
   });

@@ -10,7 +10,10 @@ export function useTranscriptSearch(segments: readonly Segment[]) {
   const [cursor, setCursor] = useState(0);
   const debouncedQuery = useDebouncedValue(query, 150);
 
-  const matches = useMemo(() => findMatchingSegments(segments, debouncedQuery), [segments, debouncedQuery]);
+  const matches = useMemo(
+    () => findMatchingSegments(segments, debouncedQuery),
+    [segments, debouncedQuery],
+  );
   const matchSet = useMemo(() => new Set(matches), [matches]);
 
   useEffect(() => setCursor(0), [debouncedQuery]);

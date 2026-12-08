@@ -53,7 +53,9 @@ export function AppShell() {
       <footer className="border-t border-border">
         <div className="mx-auto flex max-w-7xl flex-col gap-1 px-4 py-5 text-xs text-fg-subtle sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
           <span>Verbatim · Self-hosted transcription</span>
-          <span>Processed locally with FFmpeg + Whisper — your media never leaves this server.</span>
+          <span>
+            Processed locally with FFmpeg + Whisper — your media never leaves this server.
+          </span>
         </div>
       </footer>
     </div>

@@ -2,10 +2,12 @@
  * Upload allow-list. The extension is only a first, cheap gate — the authoritative check
  * is ffprobe, which decides whether the file is decodable and has an audio track.
  */
+// prettier-ignore
 export const SUPPORTED_AUDIO_EXTENSIONS = [
   'mp3', 'wav', 'aac', 'm4a', 'flac', 'ogg', 'oga', 'opus', 'wma', 'aiff', 'aif', 'amr',
 ] as const;
 
+// prettier-ignore
 export const SUPPORTED_VIDEO_EXTENSIONS = [
   'mp4', 'm4v', 'mov', 'avi', 'mkv', 'webm', 'wmv', 'flv', 'mpeg', 'mpg', '3gp', 'ts',
 ] as const;
@@ -57,4 +59,6 @@ export function mimeTypeFor(extension: string): string | null {
   return MIME_TYPES[extension.toLowerCase()] ?? null;
 }
 
-export const SUPPORTED_EXTENSIONS_LABEL = [...SUPPORTED_EXTENSIONS].map((ext) => `.${ext}`).join(', ');
+export const SUPPORTED_EXTENSIONS_LABEL = [...SUPPORTED_EXTENSIONS]
+  .map((ext) => `.${ext}`)
+  .join(', ');

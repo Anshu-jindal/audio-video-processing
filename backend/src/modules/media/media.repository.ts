@@ -79,14 +79,20 @@ export class MediaRepository {
   }
 
   findById(id: string): MediaFile | null {
-    const row = this.db.prepare<[string], MediaRow>('SELECT * FROM media_files WHERE id = ?').get(id);
+    const row = this.db
+      .prepare<[string], MediaRow>('SELECT * FROM media_files WHERE id = ?')
+      .get(id);
 
     return row ? toMediaFile(row) : null;
   }
 
   list({ page, pageSize, search }: MediaListQuery): Page<MediaFile> {
     const where = search ? `WHERE original_name LIKE @pattern ESCAPE '\\'` : '';
-    const params = { pattern: search ? toLikePattern(search) : null, limit: pageSize, offset: (page - 1) * pageSize };
+    const params = {
+      pattern: search ? toLikePattern(search) : null,
+      limit: pageSize,
+      offset: (page - 1) * pageSize,
+    };
 
     const rows = this.db
       .prepare<typeof params, MediaRow>(
@@ -95,7 +101,9 @@ export class MediaRepository {
       .all(params);
 
     const { total } = this.db
-      .prepare<typeof params, { total: number }>(`SELECT COUNT(*) AS total FROM media_files ${where}`)
+      .prepare<typeof params, { total: number }>(
+        `SELECT COUNT(*) AS total FROM media_files ${where}`,
+      )
       .get(params) ?? { total: 0 };
 
     return { items: rows.map(toMediaFile), total, page, pageSize };

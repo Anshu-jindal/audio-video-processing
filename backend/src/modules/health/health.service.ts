@@ -1,6 +1,9 @@
 import type { Database } from '../../db/database.js';
 import type { MediaToolingStatus } from '../../infrastructure/ffmpeg/ffmpeg-health.js';
-import { SUPPORTED_AUDIO_EXTENSIONS, SUPPORTED_VIDEO_EXTENSIONS } from '../media/supported-formats.js';
+import {
+  SUPPORTED_AUDIO_EXTENSIONS,
+  SUPPORTED_VIDEO_EXTENSIONS,
+} from '../media/supported-formats.js';
 import type { JobQueue } from '../queue/job-queue.js';
 
 const TOOLING_CACHE_TTL_MS = 30_000;

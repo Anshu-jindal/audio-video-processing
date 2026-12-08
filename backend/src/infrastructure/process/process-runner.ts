@@ -40,7 +40,15 @@ export class ProcessExitError extends Error {
  * cancellation and a hard timeout.
  */
 export function runProcess(command: string, options: RunProcessOptions): Promise<RunProcessResult> {
-  const { args, cwd, signal, timeoutMs, collectStdout = false, onStdoutLine, onStderrLine } = options;
+  const {
+    args,
+    cwd,
+    signal,
+    timeoutMs,
+    collectStdout = false,
+    onStdoutLine,
+    onStderrLine,
+  } = options;
 
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
@@ -48,7 +56,11 @@ export function runProcess(command: string, options: RunProcessOptions): Promise
       return;
     }
 
-    const child = spawn(command, args, { cwd, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(command, args, {
+      cwd,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
 
     const stdoutChunks: string[] = [];
     const stderrTail: string[] = [];
@@ -67,9 +79,13 @@ export function runProcess(command: string, options: RunProcessOptions): Promise
       ? setTimeout(
           () =>
             terminate(
-              new AppError(ErrorCode.PROCESS_TIMEOUT, `${command} did not finish within ${timeoutMs} ms`, {
-                retryable: true,
-              }),
+              new AppError(
+                ErrorCode.PROCESS_TIMEOUT,
+                `${command} did not finish within ${timeoutMs} ms`,
+                {
+                  retryable: true,
+                },
+              ),
             ),
           timeoutMs,
         )

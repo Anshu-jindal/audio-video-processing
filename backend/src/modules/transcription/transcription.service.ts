@@ -142,7 +142,9 @@ export class TranscriptionService {
       return;
     }
 
-    const settled = this.queue.waitForSettlement(active.id, CANCEL_SETTLE_TIMEOUT_MS).catch(() => undefined);
+    const settled = this.queue
+      .waitForSettlement(active.id, CANCEL_SETTLE_TIMEOUT_MS)
+      .catch(() => undefined);
 
     if (this.queue.cancel(active.id)) {
       await settled;
@@ -155,7 +157,9 @@ export class TranscriptionService {
     const transcript = this.transcripts.findCurrentForMedia(mediaId);
 
     if (!transcript) {
-      throw new AppError(ErrorCode.NOT_FOUND, 'No transcript is available for this file yet', { status: 404 });
+      throw new AppError(ErrorCode.NOT_FOUND, 'No transcript is available for this file yet', {
+        status: 404,
+      });
     }
 
     const job = this.getJob(transcript.jobId);

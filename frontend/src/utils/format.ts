@@ -61,7 +61,9 @@ export function formatRelativeTime(iso: string, now: Date = new Date()): string 
 }
 
 export function formatDateTime(iso: string): string {
-  return new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+  return new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' }).format(
+    new Date(iso),
+  );
 }
 
 export function formatBitRate(bitsPerSecond: number | null): string {
@@ -83,4 +85,5 @@ export function formatChannels(channels: number | null): string {
   return `${channels} channels`;
 }
 
-export const formatPercent = (fraction: number): string => `${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%`;
+export const formatPercent = (fraction: number): string =>
+  `${Math.round(Math.min(1, Math.max(0, fraction)) * 100)}%`;

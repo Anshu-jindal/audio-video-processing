@@ -36,9 +36,7 @@ export const TranscriptSegmentRow = memo(function TranscriptSegmentRow({
         aria-current={isActive ? 'true' : undefined}
         className={cn(
           'group flex w-full gap-3 rounded-lg border-l-2 px-3 py-2.5 text-left transition-colors duration-150',
-          isActive
-            ? 'border-accent bg-accent-soft'
-            : 'border-transparent hover:bg-surface-hover',
+          isActive ? 'border-accent bg-accent-soft' : 'border-transparent hover:bg-surface-hover',
           isCurrentMatch && !isActive && 'bg-warning-soft',
         )}
       >

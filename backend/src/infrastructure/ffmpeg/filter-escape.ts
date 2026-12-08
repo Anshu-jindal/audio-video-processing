@@ -15,7 +15,10 @@ export function escapeFilterOptionValue(value: string): string {
 }
 
 /** Build `name=key1=value1:key2=value2` with every value safely escaped. */
-export function buildFilter(name: string, options: Record<string, string | number | boolean>): string {
+export function buildFilter(
+  name: string,
+  options: Record<string, string | number | boolean>,
+): string {
   const serialized = Object.entries(options)
     .map(([key, value]) => `${key}=${escapeFilterOptionValue(String(value))}`)
     .join(':');

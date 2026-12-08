@@ -16,7 +16,12 @@ export interface MediaDetailHeaderProps {
   onDelete: () => void;
 }
 
-export function MediaDetailHeader({ media, onTranscribe, transcribing, onDelete }: MediaDetailHeaderProps) {
+export function MediaDetailHeader({
+  media,
+  onTranscribe,
+  transcribing,
+  onDelete,
+}: MediaDetailHeaderProps) {
   const active = isActiveStatus(media.status);
   const hasRun = media.status !== 'idle';
 
@@ -50,7 +55,9 @@ export function MediaDetailHeader({ media, onTranscribe, transcribing, onDelete 
               size="sm"
               onClick={onTranscribe}
               loading={transcribing}
-              leadingIcon={hasRun ? <RotateCcw className="size-3.5" /> : <Sparkles className="size-3.5" />}
+              leadingIcon={
+                hasRun ? <RotateCcw className="size-3.5" /> : <Sparkles className="size-3.5" />
+              }
             >
               {hasRun ? 'Re-transcribe' : 'Transcribe'}
             </Button>
@@ -61,7 +68,13 @@ export function MediaDetailHeader({ media, onTranscribe, transcribing, onDelete 
           >
             <Download className="size-3.5" /> Download
           </a>
-          <Button variant="ghost" size="sm" onClick={onDelete} leadingIcon={<Trash2 className="size-3.5" />} className="hover:text-danger">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={onDelete}
+            leadingIcon={<Trash2 className="size-3.5" />}
+            className="hover:text-danger"
+          >
             Delete
           </Button>
         </>

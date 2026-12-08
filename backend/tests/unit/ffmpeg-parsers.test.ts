@@ -2,8 +2,14 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { parseProgressLine, parseSegmentList } from '../../src/infrastructure/ffmpeg/audio-extractor.js';
-import { buildFilter, escapeFilterOptionValue } from '../../src/infrastructure/ffmpeg/filter-escape.js';
+import {
+  parseProgressLine,
+  parseSegmentList,
+} from '../../src/infrastructure/ffmpeg/audio-extractor.js';
+import {
+  buildFilter,
+  escapeFilterOptionValue,
+} from '../../src/infrastructure/ffmpeg/filter-escape.js';
 import { buildPlaybackArgs } from '../../src/infrastructure/ffmpeg/playback-preparer.js';
 import {
   parseWhisperJsonLines,
@@ -30,7 +36,10 @@ describe('filter escaping', () => {
 describe('audio extractor parsers', () => {
   it('parses the segment muxer CSV list into absolute, ordered chunks', () => {
     const dir = path.join('tmp', 'job');
-    const chunks = parseSegmentList('chunk_00000.wav,0.000000,600.000000\nchunk_00001.wav,600.000000,742.5\n', dir);
+    const chunks = parseSegmentList(
+      'chunk_00000.wav,0.000000,600.000000\nchunk_00001.wav,600.000000,742.5\n',
+      dir,
+    );
 
     expect(chunks).toEqual([
       { index: 0, path: path.join(dir, 'chunk_00000.wav'), startMs: 0, endMs: 600_000 },
@@ -64,9 +73,11 @@ describe('whisper output parsers', () => {
   });
 
   it('extracts progress from stderr', () => {
-    expect(parseWhisperProgressLine('[Parsed_whisper_0 @ 0x1] run transcription at 2971 ms, 47555/47555 samples')).toBe(
-      2971,
-    );
+    expect(
+      parseWhisperProgressLine(
+        '[Parsed_whisper_0 @ 0x1] run transcription at 2971 ms, 47555/47555 samples',
+      ),
+    ).toBe(2971);
     expect(parseWhisperProgressLine('Stream mapping:')).toBeNull();
   });
 });
@@ -80,7 +91,9 @@ describe('buildPlaybackArgs', () => {
       audioAction: 'copy',
     });
 
-    expect(args).toEqual(expect.arrayContaining(['-c:v', 'copy', '-c:a', 'copy', '-movflags', '+faststart']));
+    expect(args).toEqual(
+      expect.arrayContaining(['-c:v', 'copy', '-c:a', 'copy', '-movflags', '+faststart']),
+    );
   });
 
   it('transcodes incompatible video to H.264 and audio-only files without video', () => {

@@ -3,11 +3,23 @@ import path from 'node:path';
 import type { AppConfig } from './config/env.js';
 import { openDatabase, type Database } from './db/database.js';
 import { runMigrations } from './db/migrator.js';
-import { FfmpegAudioExtractor, type AudioExtractor } from './infrastructure/ffmpeg/audio-extractor.js';
-import { checkMediaTooling, type MediaToolingStatus } from './infrastructure/ffmpeg/ffmpeg-health.js';
+import {
+  FfmpegAudioExtractor,
+  type AudioExtractor,
+} from './infrastructure/ffmpeg/audio-extractor.js';
+import {
+  checkMediaTooling,
+  type MediaToolingStatus,
+} from './infrastructure/ffmpeg/ffmpeg-health.js';
 import { FfprobeMediaProber, type MediaProber } from './infrastructure/ffmpeg/media-prober.js';
-import { FfmpegPlaybackPreparer, type PlaybackPreparer } from './infrastructure/ffmpeg/playback-preparer.js';
-import { FfmpegWhisperTranscriber, type Transcriber } from './infrastructure/ffmpeg/whisper-transcriber.js';
+import {
+  FfmpegPlaybackPreparer,
+  type PlaybackPreparer,
+} from './infrastructure/ffmpeg/playback-preparer.js';
+import {
+  FfmpegWhisperTranscriber,
+  type Transcriber,
+} from './infrastructure/ffmpeg/whisper-transcriber.js';
 import { LocalStorageProvider } from './infrastructure/storage/local-storage-provider.js';
 import type { StorageProvider } from './infrastructure/storage/storage-provider.js';
 import { uploadTempDir } from './infrastructure/storage/temp-janitor.js';
@@ -47,7 +59,8 @@ function createDefaultAdapters(config: AppConfig): MediaAdapters {
     audioExtractor: new FfmpegAudioExtractor(ffmpegPath),
     transcriber: new FfmpegWhisperTranscriber({ ffmpegPath, ...config.transcription }),
     playbackPreparer: new FfmpegPlaybackPreparer(ffmpegPath, processTimeoutMs),
-    checkTooling: () => checkMediaTooling({ ffmpegPath, ffprobePath, modelPath: config.transcription.modelPath }),
+    checkTooling: () =>
+      checkMediaTooling({ ffmpegPath, ffprobePath, modelPath: config.transcription.modelPath }),
   };
 }
 
@@ -56,7 +69,11 @@ function createDefaultAdapters(config: AppConfig): MediaAdapters {
  * receives its collaborators through constructors, which keeps modules decoupled and
  * makes every layer testable in isolation.
  */
-export function createContainer(config: AppConfig, logger: Logger, overrides: ContainerOverrides = {}) {
+export function createContainer(
+  config: AppConfig,
+  logger: Logger,
+  overrides: ContainerOverrides = {},
+) {
   const db: Database = openDatabase(config.paths.database);
   runMigrations(db);
 
@@ -104,13 +121,19 @@ export function createContainer(config: AppConfig, logger: Logger, overrides: Co
     importDir: config.paths.import,
   });
 
-  const transcriptionService = new TranscriptionService(mediaService, jobRepository, transcriptRepository, queue, {
-    maxAttempts: config.queue.maxAttempts,
-    model: adapters.transcriber.modelName,
-    language: adapters.transcriber.language,
-    syncMaxDurationMs: config.sync.maxDurationMs,
-    syncTimeoutMs: config.sync.timeoutMs,
-  });
+  const transcriptionService = new TranscriptionService(
+    mediaService,
+    jobRepository,
+    transcriptRepository,
+    queue,
+    {
+      maxAttempts: config.queue.maxAttempts,
+      model: adapters.transcriber.modelName,
+      language: adapters.transcriber.language,
+      syncMaxDurationMs: config.sync.maxDurationMs,
+      syncTimeoutMs: config.sync.timeoutMs,
+    },
+  );
 
   const healthService = new HealthService(db, queue, adapters.checkTooling, {
     maxUploadBytes: config.upload.maxBytes,
@@ -123,7 +146,11 @@ export function createContainer(config: AppConfig, logger: Logger, overrides: Co
     logger,
     db,
     queue,
-    repositories: { media: mediaRepository, jobs: jobRepository, transcripts: transcriptRepository },
+    repositories: {
+      media: mediaRepository,
+      jobs: jobRepository,
+      transcripts: transcriptRepository,
+    },
     services: { media: mediaService, transcription: transcriptionService, health: healthService },
     controllers: {
       media: new MediaController(mediaService, transcriptionService, jobRepository),

@@ -19,7 +19,13 @@ export interface MediaPlayerProps {
   onToggleCaptions: () => void;
 }
 
-export function MediaPlayer({ media, player, caption, captionsEnabled, onToggleCaptions }: MediaPlayerProps) {
+export function MediaPlayer({
+  media,
+  player,
+  caption,
+  captionsEnabled,
+  onToggleCaptions,
+}: MediaPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { state, controls } = player;
   const isVideo = media.kind === 'video';
@@ -91,7 +97,9 @@ export function MediaPlayer({ media, player, caption, captionsEnabled, onToggleC
           className={cn(
             'absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent px-4 pt-10 pb-3',
             'transition-opacity duration-200',
-            state.playing ? 'opacity-0 group-hover/player:opacity-100 focus-within:opacity-100' : 'opacity-100',
+            state.playing
+              ? 'opacity-0 group-hover/player:opacity-100 focus-within:opacity-100'
+              : 'opacity-100',
           )}
         >
           <PlayerControls
@@ -110,7 +118,10 @@ export function MediaPlayer({ media, player, caption, captionsEnabled, onToggleC
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-surface shadow-card">
       <div className="relative flex h-44 items-center justify-center bg-gradient-to-br from-accent-soft via-surface to-surface-muted px-6 sm:h-52">
-        <AudioVisualizer playing={state.playing} progress={state.duration ? state.currentTime / state.duration : 0} />
+        <AudioVisualizer
+          playing={state.playing}
+          progress={state.duration ? state.currentTime / state.duration : 0}
+        />
 
         <button
           type="button"
@@ -153,8 +164,8 @@ function PlaybackUnavailable({ media, error }: { media: Media; error?: string })
           <Loader2 className="mb-3 size-8 animate-spin text-accent" />
           <p className="text-[15px] font-semibold text-fg">Preparing a browser-friendly preview…</p>
           <p className="mt-1 max-w-sm text-[13px] text-fg-muted">
-            .{media.extension} files can't be played directly in browsers, so a compatible copy is being created.
-            The transcript is processed at the same time.
+            .{media.extension} files can't be played directly in browsers, so a compatible copy is
+            being created. The transcript is processed at the same time.
           </p>
         </>
       ) : (
@@ -162,10 +173,15 @@ function PlaybackUnavailable({ media, error }: { media: Media; error?: string })
           <MonitorX className="mb-3 size-8 text-fg-subtle" />
           <p className="text-[15px] font-semibold text-fg">Preview not available</p>
           <p className="mt-1 max-w-sm text-[13px] text-fg-muted">
-            {error ?? `This .${media.extension} file can't be played in the browser.`} You can still read the transcript
-            or download the original.
+            {error ?? `This .${media.extension} file can't be played in the browser.`} You can still
+            read the transcript or download the original.
           </p>
-          <Button className="mt-4" size="sm" leadingIcon={<Download className="size-4" />} onClick={() => window.open(mediaApi.downloadUrl(media.id), '_self')}>
+          <Button
+            className="mt-4"
+            size="sm"
+            leadingIcon={<Download className="size-4" />}
+            onClick={() => window.open(mediaApi.downloadUrl(media.id), '_self')}
+          >
             Download original
           </Button>
         </>

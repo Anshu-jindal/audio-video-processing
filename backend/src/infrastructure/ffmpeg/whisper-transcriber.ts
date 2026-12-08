@@ -72,7 +72,18 @@ export class FfmpegWhisperTranscriber implements Transcriber {
 
     try {
       await runProcess(this.config.ffmpegPath, {
-        args: ['-hide_banner', '-nostdin', '-nostats', '-i', audioPath, '-af', filter, '-f', 'null', '-'],
+        args: [
+          '-hide_banner',
+          '-nostdin',
+          '-nostats',
+          '-i',
+          audioPath,
+          '-af',
+          filter,
+          '-f',
+          'null',
+          '-',
+        ],
         signal: options.signal,
         timeoutMs: options.timeoutMs,
         onStderrLine: (line) => {
@@ -119,7 +130,11 @@ export function parseWhisperJsonLines(content: string): RawSegment[] {
     try {
       const entry = JSON.parse(line) as { start?: unknown; end?: unknown; text?: unknown };
 
-      if (typeof entry.start === 'number' && typeof entry.end === 'number' && typeof entry.text === 'string') {
+      if (
+        typeof entry.start === 'number' &&
+        typeof entry.end === 'number' &&
+        typeof entry.text === 'string'
+      ) {
         segments.push({ startMs: entry.start, endMs: entry.end, text: entry.text });
       }
     } catch {

@@ -40,6 +40,7 @@ describe.skipIf(!ffmpegAvailable)('FFmpeg adapters (real binaries)', () => {
     avi = path.join(dir, 'clip.avi');
 
     ffmpeg('-f', 'lavfi', '-i', 'sine=frequency=440:duration=12', '-ar', '44100', '-ac', '2', wav);
+    // prettier-ignore
     ffmpeg(
       '-f', 'lavfi', '-i', 'testsrc=size=320x240:rate=15:duration=4',
       '-f', 'lavfi', '-i', 'sine=frequency=300:duration=4',
@@ -55,10 +56,17 @@ describe.skipIf(!ffmpegAvailable)('FFmpeg adapters (real binaries)', () => {
     const prober = new FfprobeMediaProber(ffprobePath);
 
     const audio = await prober.probe(wav);
-    expect(audio).toMatchObject({ kind: 'audio', durationMs: 12_000, audio: { sampleRate: 44_100, channels: 2 } });
+    expect(audio).toMatchObject({
+      kind: 'audio',
+      durationMs: 12_000,
+      audio: { sampleRate: 44_100, channels: 2 },
+    });
 
     const video = await prober.probe(avi);
-    expect(video).toMatchObject({ kind: 'video', video: { codec: 'mpeg4', width: 320, height: 240 } });
+    expect(video).toMatchObject({
+      kind: 'video',
+      video: { codec: 'mpeg4', width: 320, height: 240 },
+    });
   });
 
   it('rejects garbage bytes as corrupted', async () => {
@@ -87,7 +95,9 @@ describe.skipIf(!ffmpegAvailable)('FFmpeg adapters (real binaries)', () => {
     expect(chunks[0]!.startMs).toBe(0);
     chunks.slice(1).forEach((chunk, i) => expect(chunk.startMs).toBe(chunks[i]!.endMs));
     expect(chunks.at(-1)!.endMs).toBeGreaterThanOrEqual(11_900);
-    chunks.slice(0, -1).forEach((chunk) => expect(Math.abs(chunk.endMs - chunk.startMs - 5_000)).toBeLessThan(250));
+    chunks
+      .slice(0, -1)
+      .forEach((chunk) => expect(Math.abs(chunk.endMs - chunk.startMs - 5_000)).toBeLessThan(250));
 
     const chunkProbe = await new FfprobeMediaProber(ffprobePath).probe(chunks[0]!.path);
     expect(chunkProbe.audio).toMatchObject({ codec: 'pcm_s16le', sampleRate: 16_000, channels: 1 });
@@ -109,7 +119,11 @@ describe.skipIf(!ffmpegAvailable)('FFmpeg adapters (real binaries)', () => {
   });
 
   it('reports tooling health', async () => {
-    const status = await checkMediaTooling({ ffmpegPath, ffprobePath, modelPath: config.transcription.modelPath });
+    const status = await checkMediaTooling({
+      ffmpegPath,
+      ffprobePath,
+      modelPath: config.transcription.modelPath,
+    });
 
     expect(status.ffmpeg.ok).toBe(true);
     expect(status.ffprobe.ok).toBe(true);

@@ -10,13 +10,16 @@ describe('http client', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('builds URLs and skips empty query values', () => {
-    expect(buildUrl('/api/media', { page: 2, search: '', pageSize: undefined, transcribe: true })).toBe(
-      '/api/media?page=2&transcribe=true',
-    );
+    expect(
+      buildUrl('/api/media', { page: 2, search: '', pageSize: undefined, transcribe: true }),
+    ).toBe('/api/media?page=2&transcribe=true');
   });
 
   it('unwraps the { data, meta } envelope', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, { data: [1, 2], meta: { total: 2 } })));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(200, { data: [1, 2], meta: { total: 2 } })),
+    );
 
     await expect(request('/api/media')).resolves.toEqual({ data: [1, 2], meta: { total: 2 } });
   });
@@ -35,13 +38,22 @@ describe('http client', () => {
   it('converts error envelopes into ApiError', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn().mockResolvedValue(jsonResponse(415, { error: { code: 'UNSUPPORTED_FORMAT', message: 'Nope', requestId: 'r1' } })),
+      vi.fn().mockResolvedValue(
+        jsonResponse(415, {
+          error: { code: 'UNSUPPORTED_FORMAT', message: 'Nope', requestId: 'r1' },
+        }),
+      ),
     );
 
     const error = await request('/api/media').catch((e: unknown) => e);
 
     expect(error).toBeInstanceOf(ApiError);
-    expect(error).toMatchObject({ code: 'UNSUPPORTED_FORMAT', message: 'Nope', status: 415, requestId: 'r1' });
+    expect(error).toMatchObject({
+      code: 'UNSUPPORTED_FORMAT',
+      message: 'Nope',
+      status: 415,
+      requestId: 'r1',
+    });
   });
 
   it('reports network failures distinctly', async () => {
@@ -55,6 +67,9 @@ describe('http client', () => {
   it('handles 204 No Content', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
 
-    await expect(request('/api/media/1', { method: 'DELETE' })).resolves.toEqual({ data: undefined, meta: undefined });
+    await expect(request('/api/media/1', { method: 'DELETE' })).resolves.toEqual({
+      data: undefined,
+      meta: undefined,
+    });
   });
 });

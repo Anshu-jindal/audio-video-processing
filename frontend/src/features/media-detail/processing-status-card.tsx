@@ -18,7 +18,13 @@ export interface ProcessingStatusCardProps {
 }
 
 /** Shown while a job is queued/processing, or after it failed (with retry). */
-export function ProcessingStatusCard({ media, onRetry, onCancel, retrying, cancelling }: ProcessingStatusCardProps) {
+export function ProcessingStatusCard({
+  media,
+  onRetry,
+  onCancel,
+  retrying,
+  cancelling,
+}: ProcessingStatusCardProps) {
   const job = media.latestJob;
 
   if (!job) return null;
@@ -29,13 +35,20 @@ export function ProcessingStatusCard({ media, onRetry, onCancel, retrying, cance
         tone="danger"
         title="Transcription failed"
         action={
-          <Button size="sm" onClick={onRetry} loading={retrying} leadingIcon={<RotateCcw className="size-3.5" />}>
+          <Button
+            size="sm"
+            onClick={onRetry}
+            loading={retrying}
+            leadingIcon={<RotateCcw className="size-3.5" />}
+          >
             Try again
           </Button>
         }
       >
         {explainJobError(job.error?.code, job.error?.message)}
-        {job.attempts > 1 && <span className="block text-xs opacity-80">Gave up after {job.attempts} attempts.</span>}
+        {job.attempts > 1 && (
+          <span className="block text-xs opacity-80">Gave up after {job.attempts} attempts.</span>
+        )}
       </Alert>
     );
   }
@@ -52,7 +65,9 @@ export function ProcessingStatusCard({ media, onRetry, onCancel, retrying, cance
           <p className="mt-0.5 text-[13px] text-fg-muted">{subtitle(job)}</p>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-lg font-semibold text-fg tabular-nums">{formatPercent(job.progress)}</span>
+          <span className="text-lg font-semibold text-fg tabular-nums">
+            {formatPercent(job.progress)}
+          </span>
           <Button
             size="sm"
             variant="ghost"
@@ -108,7 +123,9 @@ function StageStep({ stage, state }: { stage: JobStage; state: StepState }) {
           <Loader2 className="size-3 animate-spin" />
         ) : null}
       </span>
-      <span className={cn('text-xs', state === 'upcoming' ? 'text-fg-subtle' : 'font-medium text-fg')}>
+      <span
+        className={cn('text-xs', state === 'upcoming' ? 'text-fg-subtle' : 'font-medium text-fg')}
+      >
         {STAGE_LABELS[stage]}
       </span>
     </li>

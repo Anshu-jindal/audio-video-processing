@@ -23,10 +23,9 @@ describe('<MediaTable>', () => {
     const rows = screen.getAllByRole('row').slice(1);
     expect(rows).toHaveLength(2);
 
-    expect(within(rows[0] as HTMLElement).getByRole('link', { name: 'board-meeting.mp4' })).toHaveAttribute(
-      'href',
-      '/media/a',
-    );
+    expect(
+      within(rows[0] as HTMLElement).getByRole('link', { name: 'board-meeting.mp4' }),
+    ).toHaveAttribute('href', '/media/a');
     expect(within(rows[0] as HTMLElement).getByText('Ready')).toBeInTheDocument();
     expect(within(rows[1] as HTMLElement).getByText('40%')).toBeInTheDocument();
   });
@@ -35,7 +34,9 @@ describe('<MediaTable>', () => {
     const onDelete = vi.fn();
     renderWithProviders(<MediaTable items={items} onDelete={onDelete} />);
 
-    await userEvent.click(screen.getAllByRole('button', { name: 'More actions' })[1] as HTMLElement);
+    await userEvent.click(
+      screen.getAllByRole('button', { name: 'More actions' })[1] as HTMLElement,
+    );
     await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
 
     expect(onDelete).toHaveBeenCalledWith(items[1]);

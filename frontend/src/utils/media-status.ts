@@ -31,7 +31,9 @@ export function describeProgress(media: Pick<Media, 'status' | 'latestJob'>): st
   const job = media.latestJob;
 
   if (media.status === 'queued') {
-    return job && job.attempts > 0 ? `Retrying (attempt ${job.attempts + 1} of ${job.maxAttempts})` : 'Waiting in queue';
+    return job && job.attempts > 0
+      ? `Retrying (attempt ${job.attempts + 1} of ${job.maxAttempts})`
+      : 'Waiting in queue';
   }
 
   if (media.status === 'processing' && job?.stage) {
@@ -42,7 +44,10 @@ export function describeProgress(media: Pick<Media, 'status' | 'latestJob'>): st
 }
 
 /** Friendly explanation for backend error codes surfaced on failed jobs. */
-export function explainJobError(code: string | undefined, fallback: string | null | undefined): string {
+export function explainJobError(
+  code: string | undefined,
+  fallback: string | null | undefined,
+): string {
   switch (code) {
     case 'MEDIA_CORRUPTED':
       return 'The file appears to be corrupted or incomplete, so its audio could not be decoded.';

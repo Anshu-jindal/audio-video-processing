@@ -126,10 +126,14 @@ export class JobQueue extends EventEmitter<QueueEvents> {
       const timer = setTimeout(() => {
         this.off('settled', listener);
         reject(
-          new AppError(ErrorCode.SYNC_TIMEOUT, 'Transcription is still running; poll the job for its result', {
-            status: 504,
-            details: { jobId },
-          }),
+          new AppError(
+            ErrorCode.SYNC_TIMEOUT,
+            'Transcription is still running; poll the job for its result',
+            {
+              status: 504,
+              details: { jobId },
+            },
+          ),
         );
       }, timeoutMs);
 
@@ -175,7 +179,8 @@ export class JobQueue extends EventEmitter<QueueEvents> {
       await this.processor.run(job, controller.signal);
 
       // The job may have been cancelled in the instant between finishing and committing.
-      const finalStatus = this.jobs.findById(job.id)?.status === 'completed' ? 'completed' : 'cancelled';
+      const finalStatus =
+        this.jobs.findById(job.id)?.status === 'completed' ? 'completed' : 'cancelled';
       await this.settle(job.id, finalStatus);
     } catch (error) {
       await this.handleFailure(job, error, controller.signal, log);
@@ -234,8 +239,12 @@ function toAppError(error: unknown): AppError {
     return error;
   }
 
-  return new AppError(ErrorCode.TRANSCRIPTION_FAILED, 'Unexpected error while processing the file', {
-    retryable: true,
-    cause: error,
-  });
+  return new AppError(
+    ErrorCode.TRANSCRIPTION_FAILED,
+    'Unexpected error while processing the file',
+    {
+      retryable: true,
+      cause: error,
+    },
+  );
 }

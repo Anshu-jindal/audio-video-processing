@@ -1,4 +1,12 @@
-import { AlertCircle, ArrowRight, CheckCircle2, FileAudio, FileVideo, RotateCcw, X } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  CheckCircle2,
+  FileAudio,
+  FileVideo,
+  RotateCcw,
+  X,
+} from 'lucide-react';
 import { Link } from 'react-router-dom';
 
 import { Button, IconButton } from '@/components/ui/button';
@@ -10,14 +18,29 @@ import { useUploads } from './upload-queue-context';
 import type { UploadItem } from './use-upload-queue';
 import { fileExtension } from './upload-validation';
 
-const VIDEO_EXTENSIONS = new Set(['mp4', 'm4v', 'mov', 'avi', 'mkv', 'webm', 'wmv', 'flv', 'mpeg', 'mpg', '3gp', 'ts']);
+const VIDEO_EXTENSIONS = new Set([
+  'mp4',
+  'm4v',
+  'mov',
+  'avi',
+  'mkv',
+  'webm',
+  'wmv',
+  'flv',
+  'mpeg',
+  'mpg',
+  '3gp',
+  'ts',
+]);
 
 export function UploadQueueList() {
   const { items, cancel, retry, dismiss, clearFinished } = useUploads();
 
   if (items.length === 0) return null;
 
-  const finishedCount = items.filter((item) => ['done', 'error', 'cancelled'].includes(item.status)).length;
+  const finishedCount = items.filter((item) =>
+    ['done', 'error', 'cancelled'].includes(item.status),
+  ).length;
 
   return (
     <Card className="overflow-hidden animate-fade-in">
@@ -55,7 +78,8 @@ interface UploadRowProps {
 function UploadRow({ item, onCancel, onRetry, onDismiss }: UploadRowProps) {
   const isVideo = VIDEO_EXTENSIONS.has(fileExtension(item.file.name));
   const Icon = isVideo ? FileVideo : FileAudio;
-  const inFlight = item.status === 'pending' || item.status === 'uploading' || item.status === 'verifying';
+  const inFlight =
+    item.status === 'pending' || item.status === 'uploading' || item.status === 'verifying';
 
   return (
     <li className="flex items-center gap-4 px-5 py-3">
@@ -64,7 +88,9 @@ function UploadRow({ item, onCancel, onRetry, onDismiss }: UploadRowProps) {
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-3">
           <p className="truncate text-[13px] font-medium text-fg">{item.file.name}</p>
-          <span className="shrink-0 text-xs text-fg-subtle tabular-nums">{formatBytes(item.file.size)}</span>
+          <span className="shrink-0 text-xs text-fg-subtle tabular-nums">
+            {formatBytes(item.file.size)}
+          </span>
         </div>
 
         <div className="mt-1.5">
@@ -107,7 +133,9 @@ function UploadStatusLine({ item }: { item: UploadItem }) {
       return (
         <div className="flex items-center gap-3">
           <ProgressBar value={item.progress} size="xs" label={`Uploading ${item.file.name}`} />
-          <span className="w-9 shrink-0 text-right text-xs text-fg-muted tabular-nums">{formatPercent(item.progress)}</span>
+          <span className="w-9 shrink-0 text-right text-xs text-fg-muted tabular-nums">
+            {formatPercent(item.progress)}
+          </span>
         </div>
       );
 
@@ -128,7 +156,8 @@ function UploadStatusLine({ item }: { item: UploadItem }) {
     case 'error':
       return (
         <p className="flex items-center gap-1.5 text-xs text-danger">
-          <AlertCircle className="size-3.5 shrink-0" /> <span className="truncate">{item.error}</span>
+          <AlertCircle className="size-3.5 shrink-0" />{' '}
+          <span className="truncate">{item.error}</span>
         </p>
       );
 

@@ -20,7 +20,11 @@ const isActivatable = (target: EventTarget | null) =>
  * YouTube-style keyboard shortcuts. Ignored while typing (e.g. transcript search) and
  * when a modifier key is held, so browser/OS shortcuts keep working.
  */
-export function usePlayerShortcuts({ controls, onToggleCaptions, onToggleFullscreen }: ShortcutHandlers) {
+export function usePlayerShortcuts({
+  controls,
+  onToggleCaptions,
+  onToggleFullscreen,
+}: ShortcutHandlers) {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;

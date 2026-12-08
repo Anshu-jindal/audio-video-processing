@@ -24,12 +24,24 @@ export function MediaTable({ items, onDelete }: MediaTableProps) {
       <table className="w-full text-left">
         <thead>
           <tr className="border-b border-border text-xs font-medium text-fg-subtle">
-            <th scope="col" className="py-2.5 pr-3 pl-5 font-medium">File</th>
-            <th scope="col" className="hidden px-3 py-2.5 font-medium md:table-cell">Duration</th>
-            <th scope="col" className="hidden px-3 py-2.5 font-medium md:table-cell">Size</th>
-            <th scope="col" className="px-3 py-2.5 font-medium">Status</th>
-            <th scope="col" className="hidden px-3 py-2.5 font-medium lg:table-cell">Uploaded</th>
-            <th scope="col" className="w-12 py-2.5 pr-5 pl-3"><span className="sr-only">Actions</span></th>
+            <th scope="col" className="py-2.5 pr-3 pl-5 font-medium">
+              File
+            </th>
+            <th scope="col" className="hidden px-3 py-2.5 font-medium md:table-cell">
+              Duration
+            </th>
+            <th scope="col" className="hidden px-3 py-2.5 font-medium md:table-cell">
+              Size
+            </th>
+            <th scope="col" className="px-3 py-2.5 font-medium">
+              Status
+            </th>
+            <th scope="col" className="hidden px-3 py-2.5 font-medium lg:table-cell">
+              Uploaded
+            </th>
+            <th scope="col" className="w-12 py-2.5 pr-5 pl-3">
+              <span className="sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
 
@@ -80,7 +92,10 @@ export function MediaTable({ items, onDelete }: MediaTableProps) {
                 </time>
               </td>
 
-              <td className="py-3 pr-5 pl-3 text-right" onClick={(event) => event.stopPropagation()}>
+              <td
+                className="py-3 pr-5 pl-3 text-right"
+                onClick={(event) => event.stopPropagation()}
+              >
                 <DropdownMenu
                   label={`Actions for ${media.name}`}
                   trigger={({ toggle, open, id }) => (
@@ -130,14 +145,23 @@ function StatusCell({ media }: { media: Media }) {
   if (media.status === 'processing' && media.latestJob) {
     return (
       <div className="w-36 space-y-1.5">
-        <MediaStatusBadge status="processing" label={`${Math.round(media.latestJob.progress * 100)}%`} />
+        <MediaStatusBadge
+          status="processing"
+          label={`${Math.round(media.latestJob.progress * 100)}%`}
+        />
         <ProgressBar value={media.latestJob.progress} size="xs" label={describeProgress(media)} />
       </div>
     );
   }
 
   return (
-    <span title={isActiveStatus(media.status) ? describeProgress(media) : media.latestJob?.error?.message ?? undefined}>
+    <span
+      title={
+        isActiveStatus(media.status)
+          ? describeProgress(media)
+          : (media.latestJob?.error?.message ?? undefined)
+      }
+    >
       <MediaStatusBadge status={media.status} />
     </span>
   );

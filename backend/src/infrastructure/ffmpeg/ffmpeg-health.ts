@@ -38,14 +38,20 @@ export async function checkMediaTooling(config: MediaToolingConfig): Promise<Med
     whisperFilter,
     model: {
       ok: modelPresent,
-      detail: modelPresent ? config.modelPath : 'Model file missing — run "npm run models:download"',
+      detail: modelPresent
+        ? config.modelPath
+        : 'Model file missing — run "npm run models:download"',
     },
   };
 }
 
 async function readVersion(binary: string): Promise<DependencyStatus> {
   try {
-    const { stdout } = await runProcess(binary, { args: ['-version'], collectStdout: true, timeoutMs: 10_000 });
+    const { stdout } = await runProcess(binary, {
+      args: ['-version'],
+      collectStdout: true,
+      timeoutMs: 10_000,
+    });
 
     return { ok: true, detail: stdout.split('\n')[0]?.trim() ?? 'available' };
   } catch {

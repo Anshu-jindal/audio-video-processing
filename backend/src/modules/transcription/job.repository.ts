@@ -71,7 +71,9 @@ export class JobRepository {
   }
 
   findById(id: string): TranscriptionJob | null {
-    const row = this.db.prepare<[string], JobRow>('SELECT * FROM transcription_jobs WHERE id = ?').get(id);
+    const row = this.db
+      .prepare<[string], JobRow>('SELECT * FROM transcription_jobs WHERE id = ?')
+      .get(id);
 
     return row ? toJob(row) : null;
   }
@@ -205,7 +207,10 @@ export class JobRepository {
   }
 
   markCancelled(id: string): boolean {
-    return this.finishWith(id, 'cancelled', 'JOB_CANCELLED', 'Cancelled by user', ['queued', 'processing']);
+    return this.finishWith(id, 'cancelled', 'JOB_CANCELLED', 'Cancelled by user', [
+      'queued',
+      'processing',
+    ]);
   }
 
   /** Put a failed attempt back in the queue, not to be picked up before `runAfter`. */

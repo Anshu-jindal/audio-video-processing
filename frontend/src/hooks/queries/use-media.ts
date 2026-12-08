@@ -15,7 +15,9 @@ export function useMediaList(params: ListMediaParams) {
     queryFn: () => mediaApi.list(params),
     placeholderData: keepPreviousData,
     refetchInterval: (query) =>
-      query.state.data?.items.some((media) => isActiveStatus(media.status)) ? ACTIVE_POLL_INTERVAL_MS : false,
+      query.state.data?.items.some((media) => isActiveStatus(media.status))
+        ? ACTIVE_POLL_INTERVAL_MS
+        : false,
   });
 }
 
@@ -30,8 +32,10 @@ export function useMedia(id: string) {
   const query = useQuery({
     queryKey: queryKeys.media.detail(id),
     queryFn: () => mediaApi.get(id),
-    refetchInterval: (q) => (isActiveStatus(q.state.data?.status) ? ACTIVE_POLL_INTERVAL_MS : false),
-    retry: (failureCount, error) => !(error instanceof ApiError && error.status === 404) && failureCount < 2,
+    refetchInterval: (q) =>
+      isActiveStatus(q.state.data?.status) ? ACTIVE_POLL_INTERVAL_MS : false,
+    retry: (failureCount, error) =>
+      !(error instanceof ApiError && error.status === 404) && failureCount < 2,
   });
 
   const status = query.data?.status;

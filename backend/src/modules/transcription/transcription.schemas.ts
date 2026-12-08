@@ -22,7 +22,10 @@ export const transcriptQuerySchema = z
       .transform((value) => value === 'true' || value === '1')
       .default(false),
   })
-  .refine((query) => query.fromMs === undefined || query.toMs === undefined || query.fromMs <= query.toMs, {
-    message: 'fromMs must be less than or equal to toMs',
-    path: ['fromMs'],
-  });
+  .refine(
+    (query) => query.fromMs === undefined || query.toMs === undefined || query.fromMs <= query.toMs,
+    {
+      message: 'fromMs must be less than or equal to toMs',
+      path: ['fromMs'],
+    },
+  );

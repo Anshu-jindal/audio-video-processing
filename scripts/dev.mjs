@@ -16,7 +16,10 @@ const reset = '\x1b[0m';
 const children = [];
 
 for (const service of services) {
-  const child = spawn(npm, service.args, { stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' });
+  const child = spawn(npm, service.args, {
+    stdio: ['ignore', 'pipe', 'pipe'],
+    shell: process.platform === 'win32',
+  });
   const prefix = `${service.color}[${service.name}]${reset} `;
 
   const forward = (stream, target) => {

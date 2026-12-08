@@ -25,7 +25,9 @@ export function createApp(container: Container): Express {
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     }),
   );
-  app.use(cors({ origin: config.corsOrigins, exposedHeaders: ['Location', 'Content-Disposition'] }));
+  app.use(
+    cors({ origin: config.corsOrigins, exposedHeaders: ['Location', 'Content-Disposition'] }),
+  );
 
   app.use(
     pinoHttp({
@@ -47,7 +49,10 @@ export function createApp(container: Container): Express {
 
   app.use(express.json({ limit: '100kb' }));
 
-  const upload = createUploadMiddleware({ tempDir: container.uploadTempDir, maxBytes: config.upload.maxBytes });
+  const upload = createUploadMiddleware({
+    tempDir: container.uploadTempDir,
+    maxBytes: config.upload.maxBytes,
+  });
 
   app.use('/api/health', createHealthRouter(services.health));
   app.use('/api/media', createMediaRouter(controllers.media, upload));

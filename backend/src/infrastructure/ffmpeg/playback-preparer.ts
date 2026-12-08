@@ -13,7 +13,12 @@ export interface PlaybackPlan {
 }
 
 export interface PlaybackPreparer {
-  prepare(inputPath: string, outputPath: string, plan: PlaybackPlan, signal?: AbortSignal): Promise<void>;
+  prepare(
+    inputPath: string,
+    outputPath: string,
+    plan: PlaybackPlan,
+    signal?: AbortSignal,
+  ): Promise<void>;
 }
 
 export class FfmpegPlaybackPreparer implements PlaybackPreparer {
@@ -22,7 +27,12 @@ export class FfmpegPlaybackPreparer implements PlaybackPreparer {
     private readonly timeoutMs: number,
   ) {}
 
-  async prepare(inputPath: string, outputPath: string, plan: PlaybackPlan, signal?: AbortSignal): Promise<void> {
+  async prepare(
+    inputPath: string,
+    outputPath: string,
+    plan: PlaybackPlan,
+    signal?: AbortSignal,
+  ): Promise<void> {
     try {
       await runProcess(this.ffmpegPath, {
         args: buildPlaybackArgs(inputPath, outputPath, plan),
@@ -35,26 +45,28 @@ export class FfmpegPlaybackPreparer implements PlaybackPreparer {
   }
 }
 
-export function buildPlaybackArgs(inputPath: string, outputPath: string, plan: PlaybackPlan): string[] {
+const VIDEO_COPY = ['-c:v', 'copy'];
+// prettier-ignore
+const VIDEO_ENCODE = ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p'];
+const AUDIO_COPY = ['-c:a', 'copy'];
+const AUDIO_ENCODE = ['-c:a', 'aac', '-b:a', '160k'];
+
+export function buildPlaybackArgs(
+  inputPath: string,
+  outputPath: string,
+  plan: PlaybackPlan,
+): string[] {
   const videoArgs =
     plan.kind === 'video'
-      ? [
-          '-map', '0:v:0',
-          ...(plan.videoAction === 'copy'
-            ? ['-c:v', 'copy']
-            : ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23', '-pix_fmt', 'yuv420p']),
-        ]
+      ? ['-map', '0:v:0', ...(plan.videoAction === 'copy' ? VIDEO_COPY : VIDEO_ENCODE)]
       : ['-vn'];
 
-  const audioArgs = [
-    '-map', '0:a:0',
-    ...(plan.audioAction === 'copy' ? ['-c:a', 'copy'] : ['-c:a', 'aac', '-b:a', '160k']),
-  ];
+  const audioArgs = ['-map', '0:a:0', ...(plan.audioAction === 'copy' ? AUDIO_COPY : AUDIO_ENCODE)];
 
+  // Flag/value pairs are kept on one line for readability.
+  // prettier-ignore
   return [
-    '-hide_banner',
-    '-nostdin',
-    '-y',
+    '-hide_banner', '-nostdin', '-y',
     '-v', 'error',
     '-i', inputPath,
     ...videoArgs,

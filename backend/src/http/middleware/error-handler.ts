@@ -6,7 +6,11 @@ import { ErrorCode } from '../../shared/errors/error-codes.js';
 import type { Logger } from '../../shared/logger.js';
 
 export const notFoundHandler: RequestHandler = (req, _res, next) => {
-  next(new AppError(ErrorCode.NOT_FOUND, `Route ${req.method} ${req.path} does not exist`, { status: 404 }));
+  next(
+    new AppError(ErrorCode.NOT_FOUND, `Route ${req.method} ${req.path} does not exist`, {
+      status: 404,
+    }),
+  );
 };
 
 /** Convert framework/library errors into AppErrors so the response shape is uniform. */
@@ -30,16 +34,23 @@ function normalizeError(error: unknown, maxUploadBytes: number): AppError {
   const message = error instanceof Error ? error.message : '';
 
   if (/request aborted|unexpected end of form|ECONNRESET/i.test(message)) {
-    return new AppError(ErrorCode.UPLOAD_INTERRUPTED, 'The upload was interrupted before it completed', {
-      status: 400,
-    });
+    return new AppError(
+      ErrorCode.UPLOAD_INTERRUPTED,
+      'The upload was interrupted before it completed',
+      {
+        status: 400,
+      },
+    );
   }
 
   if (error instanceof SyntaxError && 'body' in error) {
     return AppError.validation('Request body is not valid JSON');
   }
 
-  return new AppError(ErrorCode.INTERNAL_ERROR, 'An unexpected error occurred', { status: 500, cause: error });
+  return new AppError(ErrorCode.INTERNAL_ERROR, 'An unexpected error occurred', {
+    status: 500,
+    cause: error,
+  });
 }
 
 export function createErrorHandler(logger: Logger, maxUploadBytes: number): ErrorRequestHandler {

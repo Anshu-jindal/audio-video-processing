@@ -45,9 +45,16 @@ export function TranscriptPanel({
   const hasSegments = segments.length > 0;
   const processing = isActiveStatus(media.status);
 
-  const activeIndex = useMemo(() => findActiveSegmentIndex(segments, currentTimeMs), [segments, currentTimeMs]);
+  const activeIndex = useMemo(
+    () => findActiveSegmentIndex(segments, currentTimeMs),
+    [segments, currentTimeMs],
+  );
   const search = useTranscriptSearch(segments);
-  const { following, setFollowing, resume, scrollToIndex } = useFollowPlayback(listRef, activeIndex, hasSegments);
+  const { following, setFollowing, resume, scrollToIndex } = useFollowPlayback(
+    listRef,
+    activeIndex,
+    hasSegments,
+  );
 
   // Jumping between search results scrolls to them and pauses auto-follow.
   const { currentMatchIndex, cursor } = search;
@@ -79,11 +86,15 @@ export function TranscriptPanel({
             </Badge>
           ) : hasSegments ? (
             <span className="text-xs text-fg-subtle tabular-nums">
-              {segments.length} segments{transcript?.wordCount ? ` · ${transcript.wordCount.toLocaleString()} words` : ''}
+              {segments.length} segments
+              {transcript?.wordCount ? ` · ${transcript.wordCount.toLocaleString()} words` : ''}
             </span>
           ) : null}
         </div>
-        <TranscriptDownloadMenu mediaId={media.id} disabled={!hasSegments || transcript?.isPartial} />
+        <TranscriptDownloadMenu
+          mediaId={media.id}
+          disabled={!hasSegments || transcript?.isPartial}
+        />
       </div>
 
       {hasSegments && (
@@ -104,15 +115,27 @@ export function TranscriptPanel({
             trailing={
               search.activeQuery && (
                 <span className="shrink-0 text-xs text-fg-subtle tabular-nums">
-                  {search.matches.length ? `${search.cursor + 1}/${search.matches.length}` : '0 results'}
+                  {search.matches.length
+                    ? `${search.cursor + 1}/${search.matches.length}`
+                    : '0 results'}
                 </span>
               )
             }
           />
-          <IconButton label="Previous match" size="sm" onClick={search.previous} disabled={!search.matches.length}>
+          <IconButton
+            label="Previous match"
+            size="sm"
+            onClick={search.previous}
+            disabled={!search.matches.length}
+          >
             <ChevronUp className="size-4" />
           </IconButton>
-          <IconButton label="Next match" size="sm" onClick={search.next} disabled={!search.matches.length}>
+          <IconButton
+            label="Next match"
+            size="sm"
+            onClick={search.next}
+            disabled={!search.matches.length}
+          >
             <ChevronDown className="size-4" />
           </IconButton>
         </div>
@@ -128,7 +151,11 @@ export function TranscriptPanel({
             </Alert>
           </div>
         ) : hasSegments ? (
-          <ol ref={listRef} className="scrollbar-thin h-full space-y-0.5 overflow-y-auto p-2" aria-label="Transcript segments">
+          <ol
+            ref={listRef}
+            className="scrollbar-thin h-full space-y-0.5 overflow-y-auto p-2"
+            aria-label="Transcript segments"
+          >
             {segments.map((segment, index) => (
               <TranscriptSegmentRow
                 key={segment.id}

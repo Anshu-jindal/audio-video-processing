@@ -11,7 +11,12 @@ export const mediaIdParamsSchema = z.object({
 export const listMediaQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
-  search: z.string().trim().max(200).optional().transform((value) => value || undefined),
+  search: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .transform((value) => value || undefined),
 });
 
 export const uploadQuerySchema = z.object({

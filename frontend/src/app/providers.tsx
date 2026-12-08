@@ -13,7 +13,8 @@ function createQueryClient() {
         refetchOnWindowFocus: true,
         // Client errors (4xx) won't fix themselves; only retry network/server failures.
         retry: (failureCount, error) =>
-          !(error instanceof ApiError && error.status >= 400 && error.status < 500) && failureCount < 2,
+          !(error instanceof ApiError && error.status >= 400 && error.status < 500) &&
+          failureCount < 2,
       },
     },
   });

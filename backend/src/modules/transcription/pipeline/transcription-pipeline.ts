@@ -3,7 +3,10 @@ import { randomUUID } from 'node:crypto';
 import type { AudioChunk, AudioExtractor } from '../../../infrastructure/ffmpeg/audio-extractor.js';
 import type { PlaybackPreparer } from '../../../infrastructure/ffmpeg/playback-preparer.js';
 import type { Transcriber } from '../../../infrastructure/ffmpeg/whisper-transcriber.js';
-import { StorageKeys, type StorageProvider } from '../../../infrastructure/storage/storage-provider.js';
+import {
+  StorageKeys,
+  type StorageProvider,
+} from '../../../infrastructure/storage/storage-provider.js';
 import { AppError, isAppError } from '../../../shared/errors/app-error.js';
 import { ErrorCode } from '../../../shared/errors/error-codes.js';
 import type { Logger } from '../../../shared/logger.js';
@@ -50,7 +53,9 @@ export class TranscriptionPipeline {
   async run(job: TranscriptionJob, signal: AbortSignal): Promise<void> {
     const { jobRepository } = this.deps;
     const log = this.deps.logger.child({ jobId: job.id, mediaId: job.mediaId });
-    const progress = new ProgressReporter((stage, value) => jobRepository.updateProgress(job.id, stage, value));
+    const progress = new ProgressReporter((stage, value) =>
+      jobRepository.updateProgress(job.id, stage, value),
+    );
 
     const media = this.deps.mediaRepository.findById(job.mediaId);
 
@@ -84,7 +89,12 @@ export class TranscriptionPipeline {
     await new JobWorkspace(this.deps.settings.tempDir, jobId).destroy();
   }
 
-  private async preparePlayback(media: MediaFile, sourcePath: string, signal: AbortSignal, log: Logger) {
+  private async preparePlayback(
+    media: MediaFile,
+    sourcePath: string,
+    signal: AbortSignal,
+    log: Logger,
+  ) {
     const plan = planPlayback(media);
 
     if (!plan || media.playbackKey) {
@@ -120,7 +130,10 @@ export class TranscriptionPipeline {
 
     const existing = await workspace.loadChunks(chunkSeconds);
     if (existing) {
-      log.info({ chunks: existing.length, resumeFrom: job.chunksCompleted }, 'Reusing extracted audio chunks');
+      log.info(
+        { chunks: existing.length, resumeFrom: job.chunksCompleted },
+        'Reusing extracted audio chunks',
+      );
       return existing;
     }
 
@@ -204,7 +217,11 @@ export class TranscriptionPipeline {
       // Segments and checkpoint are committed atomically: never "segments without checkpoint".
       this.deps.runInTransaction(() => {
         transcriptRepository.appendSegments(transcript.id, segments);
-        jobRepository.setChunksCompleted(job.id, completed, overallProgress('transcribing', fraction));
+        jobRepository.setChunksCompleted(
+          job.id,
+          completed,
+          overallProgress('transcribing', fraction),
+        );
       });
     }
   }

@@ -60,7 +60,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <span className="mt-0.5">{ICONS[toast.tone]}</span>
             <div className="min-w-0 flex-1">
               <p className="text-[13px] font-medium text-fg">{toast.title}</p>
-              {toast.description && <p className="mt-0.5 text-[13px] text-fg-muted">{toast.description}</p>}
+              {toast.description && (
+                <p className="mt-0.5 text-[13px] text-fg-muted">{toast.description}</p>
+              )}
             </div>
             <button
               type="button"

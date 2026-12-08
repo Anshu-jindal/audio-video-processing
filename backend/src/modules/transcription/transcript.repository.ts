@@ -70,7 +70,9 @@ export class TranscriptRepository {
   }
 
   findByJobId(jobId: string): Transcript | null {
-    const row = this.db.prepare<[string], TranscriptRow>('SELECT * FROM transcripts WHERE job_id = ?').get(jobId);
+    const row = this.db
+      .prepare<[string], TranscriptRow>('SELECT * FROM transcripts WHERE job_id = ?')
+      .get(jobId);
 
     return row ? toTranscript(row) : null;
   }
@@ -160,7 +162,9 @@ export class TranscriptRepository {
       )
       .run(fullText, segments.length, wordCount, nowIso(), transcriptId);
 
-    const row = this.db.prepare<[string], TranscriptRow>('SELECT * FROM transcripts WHERE id = ?').get(transcriptId);
+    const row = this.db
+      .prepare<[string], TranscriptRow>('SELECT * FROM transcripts WHERE id = ?')
+      .get(transcriptId);
 
     return toTranscript(row as TranscriptRow);
   }

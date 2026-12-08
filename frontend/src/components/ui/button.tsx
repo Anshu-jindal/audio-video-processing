@@ -15,7 +15,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANTS: Record<Variant, string> = {
   primary: 'bg-accent text-accent-fg hover:bg-accent-hover shadow-card',
-  secondary: 'bg-surface text-fg border border-border hover:bg-surface-hover hover:border-border-strong shadow-card',
+  secondary:
+    'bg-surface text-fg border border-border hover:bg-surface-hover hover:border-border-strong shadow-card',
   ghost: 'text-fg-muted hover:text-fg hover:bg-surface-hover',
   danger: 'bg-danger text-white hover:bg-danger-hover shadow-card',
 };
@@ -26,7 +27,16 @@ const SIZES: Record<Size, string> = {
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'secondary', size = 'md', loading = false, leadingIcon, className, children, disabled, ...props },
+  {
+    variant = 'secondary',
+    size = 'md',
+    loading = false,
+    leadingIcon,
+    className,
+    children,
+    disabled,
+    ...props
+  },
   ref,
 ) {
   return (

@@ -8,7 +8,12 @@ import type { Media } from '@/lib/api/types';
 import { uploadMedia, type UploadHandle } from '@/lib/api/upload';
 import { MAX_PARALLEL_UPLOADS } from '@/lib/constants';
 import { queryKeys } from '@/lib/query-keys';
-import { DEFAULT_EXTENSIONS, DEFAULT_MAX_BYTES, validateFile, type UploadLimits } from './upload-validation';
+import {
+  DEFAULT_EXTENSIONS,
+  DEFAULT_MAX_BYTES,
+  validateFile,
+  type UploadLimits,
+} from './upload-validation';
 
 /*
  *   pending ─▶ uploading ─▶ verifying ─▶ done
@@ -43,7 +48,10 @@ function reducer(state: UploadItem[], action: Action): UploadItem[] {
     case 'remove':
       return state.filter((item) => item.id !== action.id);
     case 'clearFinished':
-      return state.filter((item) => item.status === 'uploading' || item.status === 'pending' || item.status === 'verifying');
+      return state.filter(
+        (item) =>
+          item.status === 'uploading' || item.status === 'pending' || item.status === 'verifying',
+      );
   }
 }
 
@@ -74,7 +82,13 @@ export function useUploadQueue() {
     (files: File[]) => {
       const newItems = files.map<UploadItem>((file) => {
         const error = validateFile(file, limits);
-        return { id: nextId(), file, status: error ? 'error' : 'pending', progress: 0, error: error ?? undefined };
+        return {
+          id: nextId(),
+          file,
+          status: error ? 'error' : 'pending',
+          progress: 0,
+          error: error ?? undefined,
+        };
       });
 
       dispatch({ type: 'add', items: newItems });
@@ -84,7 +98,8 @@ export function useUploadQueue() {
 
   const start = useCallback(
     (item: UploadItem) => {
-      const update = (patch: Partial<UploadItem>) => dispatch({ type: 'update', id: item.id, patch });
+      const update = (patch: Partial<UploadItem>) =>
+        dispatch({ type: 'update', id: item.id, patch });
 
       update({ status: 'uploading', progress: 0, error: undefined });
 
@@ -118,7 +133,9 @@ export function useUploadQueue() {
 
   // Simple scheduler: keep at most MAX_PARALLEL_UPLOADS requests in flight.
   useEffect(() => {
-    const inFlight = items.filter((item) => item.status === 'uploading' || item.status === 'verifying').length;
+    const inFlight = items.filter(
+      (item) => item.status === 'uploading' || item.status === 'verifying',
+    ).length;
     const capacity = MAX_PARALLEL_UPLOADS - inFlight;
 
     if (capacity <= 0) return;
@@ -131,7 +148,9 @@ export function useUploadQueue() {
   }, [items, start]);
 
   // The queue lives at app level, so in-app navigation is safe; closing the tab is not.
-  const hasActiveUploads = items.some((item) => ['pending', 'uploading', 'verifying'].includes(item.status));
+  const hasActiveUploads = items.some((item) =>
+    ['pending', 'uploading', 'verifying'].includes(item.status),
+  );
 
   useEffect(() => {
     if (!hasActiveUploads) return;
@@ -155,7 +174,11 @@ export function useUploadQueue() {
       if (!item) return;
 
       const error = validateFile(item.file, limits);
-      dispatch({ type: 'update', id, patch: error ? { error } : { status: 'pending', error: undefined, progress: 0 } });
+      dispatch({
+        type: 'update',
+        id,
+        patch: error ? { error } : { status: 'pending', error: undefined, progress: 0 },
+      });
     },
     [items, limits],
   );

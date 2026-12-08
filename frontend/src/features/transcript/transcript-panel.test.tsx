@@ -24,7 +24,8 @@ const renderPanel = (props: Partial<TranscriptPanelProps> = {}) => {
   return { onSeek };
 };
 
-const segmentButtons = () => within(screen.getByRole('list', { name: 'Transcript segments' })).getAllByRole('button');
+const segmentButtons = () =>
+  within(screen.getByRole('list', { name: 'Transcript segments' })).getAllByRole('button');
 
 describe('<TranscriptPanel>', () => {
   it('renders every segment with its timestamp', () => {
@@ -65,7 +66,10 @@ describe('<TranscriptPanel>', () => {
 
   it('shows a live badge and progress hint for partial transcripts', () => {
     renderPanel({
-      media: makeMedia({ status: 'processing', latestJob: makeJob({ status: 'processing', stage: 'transcribing' }) }),
+      media: makeMedia({
+        status: 'processing',
+        latestJob: makeJob({ status: 'processing', stage: 'transcribing' }),
+      }),
       transcript: makeTranscript({ isPartial: true, status: 'processing' }),
     });
 

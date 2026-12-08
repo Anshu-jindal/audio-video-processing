@@ -18,7 +18,10 @@ export const uploadTempDir = (tempRoot: string) => path.join(tempRoot, 'uploads'
  *  • job workspaces for jobs that are no longer active (finished/cancelled/deleted)
  *  • stale partial uploads left behind by interrupted requests
  */
-export async function sweepTempFiles(tempRoot: string, activeJobIds: Set<string>): Promise<SweepResult> {
+export async function sweepTempFiles(
+  tempRoot: string,
+  activeJobIds: Set<string>,
+): Promise<SweepResult> {
   const jobsDir = path.join(tempRoot, 'jobs');
   let removedJobWorkspaces = 0;
 

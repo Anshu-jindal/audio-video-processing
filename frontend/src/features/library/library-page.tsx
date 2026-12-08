@@ -131,8 +131,8 @@ export function LibraryPage() {
         title="Delete this file?"
         description={
           <>
-            <span className="font-medium text-fg">{pendingDelete?.name}</span> and its transcript will be permanently
-            removed. Any transcription in progress will be cancelled.
+            <span className="font-medium text-fg">{pendingDelete?.name}</span> and its transcript
+            will be permanently removed. Any transcription in progress will be cancelled.
           </>
         }
         confirmLabel="Delete"

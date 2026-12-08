@@ -13,7 +13,9 @@ describe('REST API', () => {
   let ctx: TestContext;
 
   const upload = (fileName = 'meeting.mp3', query = '') =>
-    request(ctx.app).post(`/api/media${query}`).attach('file', Buffer.from('fake media bytes'), fileName);
+    request(ctx.app)
+      .post(`/api/media${query}`)
+      .attach('file', Buffer.from('fake media bytes'), fileName);
 
   const waitForStatus = (mediaId: string, status: string) =>
     waitFor(async () => {
@@ -109,13 +111,19 @@ describe('REST API', () => {
       mkdirSync(path.join(inbox, 'batch'), { recursive: true });
       writeFileSync(path.join(inbox, 'batch', 'call.wav'), 'bytes');
 
-      const res = await request(ctx.app).post('/api/media/import').send({ path: 'batch/call.wav' }).expect(201);
+      const res = await request(ctx.app)
+        .post('/api/media/import')
+        .send({ path: 'batch/call.wav' })
+        .expect(201);
 
       expect(res.body.data).toMatchObject({ name: 'call.wav', source: 'import' });
     });
 
     it('blocks path traversal outside the import directory', async () => {
-      const res = await request(ctx.app).post('/api/media/import').send({ path: '../../etc/passwd' }).expect(400);
+      const res = await request(ctx.app)
+        .post('/api/media/import')
+        .send({ path: '../../etc/passwd' })
+        .expect(400);
 
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
     });
@@ -132,7 +140,10 @@ describe('REST API', () => {
       await upload('gamma.mp3');
 
       const page = await request(ctx.app).get('/api/media?page=1&pageSize=2').expect(200);
-      expect(page.body.data.map((m: { name: string }) => m.name)).toEqual(['gamma.mp3', 'beta.mp3']);
+      expect(page.body.data.map((m: { name: string }) => m.name)).toEqual([
+        'gamma.mp3',
+        'beta.mp3',
+      ]);
       expect(page.body.meta).toEqual({ page: 1, pageSize: 2, total: 3, totalPages: 2 });
 
       const search = await request(ctx.app).get('/api/media?search=alp').expect(200);
@@ -175,7 +186,9 @@ describe('REST API', () => {
     it('async: 202 + job polling + transcript retrieval', async () => {
       const { body } = await upload('talk.mp3', '?transcribe=false');
 
-      const created = await request(ctx.app).post(`/api/media/${body.data.id}/transcriptions`).expect(202);
+      const created = await request(ctx.app)
+        .post(`/api/media/${body.data.id}/transcriptions`)
+        .expect(202);
       expect(created.headers.location).toBe(`/api/jobs/${created.body.data.id}`);
 
       await waitFor(async () => {
@@ -183,15 +196,28 @@ describe('REST API', () => {
         return job.body.data.status === 'completed';
       });
 
-      const transcript = await request(ctx.app).get(`/api/media/${body.data.id}/transcript`).expect(200);
-      expect(transcript.body.data).toMatchObject({ status: 'completed', isPartial: false, segmentCount: 4 });
-      expect(transcript.body.data.segments[0]).toEqual({ id: 0, startMs: 0, endMs: 4000, text: 'Hello from chunk_0.' });
+      const transcript = await request(ctx.app)
+        .get(`/api/media/${body.data.id}/transcript`)
+        .expect(200);
+      expect(transcript.body.data).toMatchObject({
+        status: 'completed',
+        isPartial: false,
+        segmentCount: 4,
+      });
+      expect(transcript.body.data.segments[0]).toEqual({
+        id: 0,
+        startMs: 0,
+        endMs: 4000,
+        text: 'Hello from chunk_0.',
+      });
     });
 
     it('sync: returns the finished transcript in the response', async () => {
       const { body } = await upload('short.mp3', '?transcribe=false');
 
-      const res = await request(ctx.app).post(`/api/media/${body.data.id}/transcriptions?mode=sync`).expect(200);
+      const res = await request(ctx.app)
+        .post(`/api/media/${body.data.id}/transcriptions?mode=sync`)
+        .expect(200);
 
       expect(res.body.data.segments).toHaveLength(4);
     });
@@ -202,7 +228,9 @@ describe('REST API', () => {
       ctx.container.queue.start();
 
       const { body } = await upload('long.mp3', '?transcribe=false');
-      const res = await request(ctx.app).post(`/api/media/${body.data.id}/transcriptions?mode=sync`).expect(422);
+      const res = await request(ctx.app)
+        .post(`/api/media/${body.data.id}/transcriptions?mode=sync`)
+        .expect(422);
 
       expect(res.body.error.code).toBe('MEDIA_TOO_LONG_FOR_SYNC');
     });
@@ -211,7 +239,9 @@ describe('REST API', () => {
       ctx.fakes.transcriber.hang = true;
       const { body } = await upload();
 
-      const res = await request(ctx.app).post(`/api/media/${body.data.id}/transcriptions`).expect(409);
+      const res = await request(ctx.app)
+        .post(`/api/media/${body.data.id}/transcriptions`)
+        .expect(409);
 
       expect(res.body.error.details.jobId).toBe(body.data.latestJob.id);
     });
@@ -220,7 +250,9 @@ describe('REST API', () => {
       const { body } = await upload();
       await waitForStatus(body.data.id, 'completed');
 
-      const res = await request(ctx.app).get(`/api/media/${body.data.id}/transcript?fromMs=9500&toMs=12000`);
+      const res = await request(ctx.app).get(
+        `/api/media/${body.data.id}/transcript?fromMs=9500&toMs=12000`,
+      );
 
       expect(res.body.data.segments.map((s: { id: number }) => s.id)).toEqual([2]);
     });
@@ -229,7 +261,9 @@ describe('REST API', () => {
       const { body } = await upload('talk.mp3');
       await waitForStatus(body.data.id, 'completed');
 
-      const srt = await request(ctx.app).get(`/api/media/${body.data.id}/transcript?format=srt&download=true`);
+      const srt = await request(ctx.app).get(
+        `/api/media/${body.data.id}/transcript?format=srt&download=true`,
+      );
       expect(srt.headers['content-disposition']).toContain('talk.srt');
       expect(srt.text).toContain('00:00:00,000 --> 00:00:04,000');
 
@@ -243,7 +277,9 @@ describe('REST API', () => {
       const { body } = await upload();
       await waitFor(() => ctx.fakes.transcriber.calls.length > 0);
 
-      const res = await request(ctx.app).post(`/api/jobs/${body.data.latestJob.id}/cancel`).expect(200);
+      const res = await request(ctx.app)
+        .post(`/api/jobs/${body.data.latestJob.id}/cancel`)
+        .expect(200);
       expect(res.body.data.status).toBe('cancelled');
 
       await request(ctx.app).post(`/api/jobs/${body.data.latestJob.id}/cancel`).expect(409);
@@ -254,7 +290,9 @@ describe('REST API', () => {
       await waitForStatus(body.data.id, 'completed');
       await request(ctx.app).post(`/api/media/${body.data.id}/transcriptions`).expect(202);
 
-      const res = await request(ctx.app).get(`/api/media/${body.data.id}/transcriptions`).expect(200);
+      const res = await request(ctx.app)
+        .get(`/api/media/${body.data.id}/transcriptions`)
+        .expect(200);
 
       expect(res.body.data).toHaveLength(2);
     });
@@ -276,7 +314,10 @@ describe('REST API', () => {
   describe('errors', () => {
     it('returns a consistent 404 envelope for unknown ids and routes', async () => {
       const missing = await request(ctx.app).get(`/api/media/${MISSING_ID}`).expect(404);
-      expect(missing.body.error).toMatchObject({ code: 'NOT_FOUND', requestId: expect.any(String) });
+      expect(missing.body.error).toMatchObject({
+        code: 'NOT_FOUND',
+        requestId: expect.any(String),
+      });
 
       await request(ctx.app).get(`/api/media/${MISSING_ID}/transcript`).expect(404);
       await request(ctx.app).get('/api/does-not-exist').expect(404);

@@ -17,10 +17,14 @@
     "start": "npm run start --workspace backend",
     "test": "npm run test --workspaces",
     "typecheck": "npm run typecheck --workspaces",
-    "lint": "eslint .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "verify": "npm run typecheck && npm test"
   },
   "engines": {
-    "node": ">=20.11"
+    "node": ">=22.0.0"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.2"
   }
 }
