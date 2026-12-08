@@ -2,11 +2,12 @@ import type { RawSegment } from '../../infrastructure/ffmpeg/whisper-transcriber
 import type { NewSegment } from './transcription.types.js';
 
 /**
- * Whisper emits non-speech annotations for silence/music and, on noisy input, sometimes
- * loops on the same phrase. These are removed so the transcript contains only speech.
+ * Whisper describes non-speech audio with bracketed, parenthesised or starred annotations
+ * — `[BLANK_AUDIO]`, `(eerie music)`, `[MUSIC PLAYING]`, `*sigh*` — and ♪ markers. It never
+ * uses these for spoken words, so they are stripped wherever they appear. On noisy input
+ * it can also loop on the same phrase; those repeats are dropped too.
  */
-const NON_SPEECH_PATTERN =
-  /^[[(]\s*(blank_audio|silence|music|applause|laughter|noise|inaudible|no speech|sound|static)[^\])]*[\])]$/i;
+const SOUND_ANNOTATION_PATTERN = /\[[^\]]*\]|\([^)]*\)|\*[^*]+\*|[♪♫]+/g;
 
 const ONLY_PUNCTUATION_PATTERN = /^[\s\p{P}\p{S}]*$/u;
 
@@ -27,7 +28,7 @@ export function sanitizeSegments(raw: RawSegment[], options: SanitizeOptions): N
   for (const segment of raw) {
     const text = cleanText(segment.text);
 
-    if (!text || NON_SPEECH_PATTERN.test(text) || ONLY_PUNCTUATION_PATTERN.test(text)) {
+    if (!text || ONLY_PUNCTUATION_PATTERN.test(text)) {
       continue;
     }
 
@@ -54,7 +55,11 @@ export function sanitizeSegments(raw: RawSegment[], options: SanitizeOptions): N
 }
 
 function cleanText(text: string): string {
-  return text.replace(/\s+/g, ' ').trim();
+  return text
+    .replace(SOUND_ANNOTATION_PATTERN, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([,.!?;:])/g, '$1')
+    .trim();
 }
 
 function normalizeForComparison(text: string | null): string | null {

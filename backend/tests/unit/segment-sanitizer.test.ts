@@ -11,12 +11,29 @@ describe('sanitizeSegments', () => {
     expect(result).toEqual([{ startMs: 60_100, endMs: 60_900, text: 'Hello world' }]);
   });
 
-  it.each(['[BLANK_AUDIO]', '(music)', '[ Silence ]', '(Applause)', '...', '   '])(
-    'drops non-speech annotation %j',
-    (text) => {
-      expect(sanitizeSegments([{ startMs: 0, endMs: 1000, text }], { offsetMs: 0 })).toEqual([]);
-    },
-  );
+  it.each([
+    '[BLANK_AUDIO]',
+    '(music)',
+    '(eerie music)',
+    '[MUSIC PLAYING]',
+    '[ Silence ]',
+    '(Applause)',
+    '*sigh*',
+    '♪ ♪',
+    '...',
+    '   ',
+  ])('drops non-speech annotation %j', (text) => {
+    expect(sanitizeSegments([{ startMs: 0, endMs: 1000, text }], { offsetMs: 0 })).toEqual([]);
+  });
+
+  it('removes inline sound annotations but keeps the spoken words', () => {
+    const result = sanitizeSegments(
+      [{ startMs: 0, endMs: 1000, text: 'Well (laughs) that went well [applause] .' }],
+      { offsetMs: 0 },
+    );
+
+    expect(result[0]?.text).toBe('Well that went well.');
+  });
 
   it('drops consecutive duplicate lines (hallucination loops)', () => {
     const result = sanitizeSegments(
