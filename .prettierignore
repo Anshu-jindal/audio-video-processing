@@ -1,0 +1,7 @@
+node_modules
+dist
+coverage
+backend/storage
+backend/data
+backend/models
+package-lock.json

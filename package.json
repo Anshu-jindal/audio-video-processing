@@ -1,0 +1,26 @@
+{
+  "name": "verbatim",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-hosted audio/video transcription service with synchronized playback.",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "setup": "npm install && npm run models:download",
+    "models:download": "node scripts/download-models.mjs",
+    "dev": "node scripts/dev.mjs",
+    "dev:backend": "npm run dev --workspace backend",
+    "dev:frontend": "npm run dev --workspace frontend",
+    "build": "npm run build --workspaces",
+    "start": "npm run start --workspace backend",
+    "test": "npm run test --workspaces",
+    "typecheck": "npm run typecheck --workspaces",
+    "lint": "eslint .",
+    "format": "prettier --write ."
+  },
+  "engines": {
+    "node": ">=20.11"
+  }
+}
