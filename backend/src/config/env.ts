@@ -41,7 +41,7 @@ const envSchema = z.object({
   QUEUE_POLL_INTERVAL_MS: z.coerce.number().int().min(100).default(2000),
   JOB_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
   JOB_RETRY_BASE_DELAY_MS: z.coerce.number().int().min(0).default(5000),
-  CHUNK_SECONDS: z.coerce.number().int().min(30).default(600),
+  CHUNK_SECONDS: z.coerce.number().int().min(30).default(120),
   PROCESS_TIMEOUT_MINUTES: z.coerce.number().positive().default(120),
 
   SYNC_MAX_DURATION_SECONDS: z.coerce.number().positive().default(300),
