@@ -41,6 +41,17 @@ export class AppError extends Error {
   static conflict(message: string, details?: unknown): AppError {
     return new AppError(ErrorCode.CONFLICT, message, { status: 409, details });
   }
+
+  static unauthenticated(
+    code: ErrorCode = ErrorCode.UNAUTHENTICATED,
+    message = 'Authentication is required',
+  ): AppError {
+    return new AppError(code, message, { status: 401 });
+  }
+
+  static forbidden(message = 'You do not have permission to perform this action'): AppError {
+    return new AppError(ErrorCode.FORBIDDEN, message, { status: 403 });
+  }
 }
 
 export const isAppError = (error: unknown): error is AppError => error instanceof AppError;

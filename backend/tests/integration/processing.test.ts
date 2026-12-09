@@ -6,7 +6,12 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AppError } from '../../src/shared/errors/app-error.js';
 import { ErrorCode } from '../../src/shared/errors/error-codes.js';
-import { createTestContext, waitFor, type TestContext } from '../helpers/test-context.js';
+import {
+  createTestContext,
+  waitFor,
+  type TestContext,
+  type TestUser,
+} from '../helpers/test-context.js';
 
 /**
  * Queue + pipeline behaviour, driven through the services (no HTTP) with fake FFmpeg
@@ -14,12 +19,13 @@ import { createTestContext, waitFor, type TestContext } from '../helpers/test-co
  */
 describe('transcription processing', () => {
   let ctx: TestContext;
+  let owner: TestUser;
 
   const ingest = async (name = 'talk.mp3') => {
     const source = path.join(ctx.rootDir, name);
     await writeFile(source, 'fake-bytes');
 
-    return ctx.container.services.media.ingestUpload({
+    return ctx.container.services.media.ingestUpload(owner.auth, {
       path: source,
       originalName: name,
       sizeBytes: 10,
@@ -28,8 +34,9 @@ describe('transcription processing', () => {
 
   const jobStatus = (jobId: string) => ctx.container.repositories.jobs.findById(jobId)?.status;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     ctx = createTestContext();
+    owner = await ctx.createUser();
     ctx.container.queue.start();
   });
 
@@ -39,11 +46,11 @@ describe('transcription processing', () => {
 
   it('transcribes every chunk and stores offset, sanitized segments', async () => {
     const media = await ingest();
-    const job = ctx.container.services.transcription.requestTranscription(media.id);
+    const job = ctx.container.services.transcription.requestTranscription(owner.auth, media.id);
 
     await waitFor(() => jobStatus(job.id) === 'completed');
 
-    const view = ctx.container.services.transcription.getTranscript(media.id);
+    const view = ctx.container.services.transcription.getTranscript(owner.auth, media.id);
 
     expect(view.isPartial).toBe(false);
     expect(view.segments).toEqual([
@@ -68,7 +75,7 @@ describe('transcription processing', () => {
     );
 
     const media = await ingest();
-    const job = ctx.container.services.transcription.requestTranscription(media.id);
+    const job = ctx.container.services.transcription.requestTranscription(owner.auth, media.id);
 
     await waitFor(() => jobStatus(job.id) === 'completed');
 
@@ -76,7 +83,9 @@ describe('transcription processing', () => {
     expect(finished?.attempts).toBe(2);
     // Audio was extracted once and chunk_0 was not transcribed twice.
     expect(ctx.fakes.extractor.calls).toBe(1);
-    expect(ctx.container.services.transcription.getTranscript(media.id).segments).toHaveLength(4);
+    expect(
+      ctx.container.services.transcription.getTranscript(owner.auth, media.id).segments,
+    ).toHaveLength(4);
   });
 
   it('fails permanently on non-retryable errors without retrying', async () => {
@@ -85,7 +94,7 @@ describe('transcription processing', () => {
     );
 
     const media = await ingest();
-    const job = ctx.container.services.transcription.requestTranscription(media.id);
+    const job = ctx.container.services.transcription.requestTranscription(owner.auth, media.id);
 
     await waitFor(() => jobStatus(job.id) === 'failed');
 
@@ -101,7 +110,7 @@ describe('transcription processing', () => {
     ctx.fakes.transcriber.failures.push(transient(), transient(), transient());
 
     const media = await ingest();
-    const job = ctx.container.services.transcription.requestTranscription(media.id);
+    const job = ctx.container.services.transcription.requestTranscription(owner.auth, media.id);
 
     await waitFor(() => jobStatus(job.id) === 'failed');
 
@@ -112,13 +121,13 @@ describe('transcription processing', () => {
     ctx.fakes.transcriber.hang = true;
 
     const media = await ingest();
-    const job = ctx.container.services.transcription.requestTranscription(media.id);
+    const job = ctx.container.services.transcription.requestTranscription(owner.auth, media.id);
     const workspace = path.join(ctx.container.config.paths.temp, 'jobs', job.id);
 
     await waitFor(() => ctx.fakes.transcriber.calls.length > 0);
     expect(existsSync(workspace)).toBe(true);
 
-    ctx.container.services.transcription.cancelJob(job.id);
+    ctx.container.services.transcription.cancelJob(owner.auth, job.id);
 
     await waitFor(() => !existsSync(workspace));
     expect(jobStatus(job.id)).toBe('cancelled');
@@ -126,7 +135,7 @@ describe('transcription processing', () => {
 
   it('produces a playback rendition for formats browsers cannot play', async () => {
     const media = await ingest('lecture.avi');
-    const job = ctx.container.services.transcription.requestTranscription(media.id);
+    const job = ctx.container.services.transcription.requestTranscription(owner.auth, media.id);
 
     await waitFor(() => jobStatus(job.id) === 'completed');
 
@@ -143,7 +152,7 @@ describe('transcription processing', () => {
     ctx.fakes.playback.shouldFail = true;
 
     const media = await ingest('lecture.avi');
-    const job = ctx.container.services.transcription.requestTranscription(media.id);
+    const job = ctx.container.services.transcription.requestTranscription(owner.auth, media.id);
 
     await waitFor(() => jobStatus(job.id) === 'completed');
 
@@ -154,7 +163,7 @@ describe('transcription processing', () => {
     const media = await ingest();
     await ctx.container.queue.stop();
 
-    const job = ctx.container.services.transcription.requestTranscription(media.id);
+    const job = ctx.container.services.transcription.requestTranscription(owner.auth, media.id);
     // Simulate a crash mid-processing: the row is left in `processing`.
     ctx.container.repositories.jobs.claimNext();
     expect(jobStatus(job.id)).toBe('processing');

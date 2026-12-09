@@ -10,6 +10,8 @@ import {
 import { AppError } from '../../shared/errors/app-error.js';
 import { ErrorCode } from '../../shared/errors/error-codes.js';
 import { isPathInside, pathExists, removePath } from '../../shared/utils/fs.js';
+import { isAdmin, type AuthContext } from '../auth/auth.types.js';
+import { assertCanAccessMedia } from './media-access.js';
 import type { MediaRepository } from './media.repository.js';
 import type { MediaFile, MediaListQuery, MediaSource, Page } from './media.types.js';
 import {
@@ -49,9 +51,9 @@ export class MediaService {
    * or audio-less files are rejected immediately with a clear error instead of failing
    * later in the background.
    */
-  async ingestUpload(file: IncomingFile): Promise<MediaFile> {
+  async ingestUpload(actor: AuthContext, file: IncomingFile): Promise<MediaFile> {
     try {
-      return await this.ingest(file, 'upload', (key) => this.storage.moveIn(file.path, key));
+      return await this.ingest(actor, file, 'upload', (key) => this.storage.moveIn(file.path, key));
     } finally {
       // On success the file was moved; on failure this removes the rejected temp upload.
       await removePath(file.path);
@@ -60,9 +62,14 @@ export class MediaService {
 
   /**
    * Register a file that already exists on the server's filesystem (stand-in for "pull
-   * from S3"). Restricted to IMPORT_DIR to prevent reading arbitrary files.
+   * from S3"). Administrators only, and restricted to IMPORT_DIR, because it reads from
+   * the server's filesystem.
    */
-  async importFromPath(relativePath: string): Promise<MediaFile> {
+  async importFromPath(actor: AuthContext, relativePath: string): Promise<MediaFile> {
+    if (!isAdmin(actor)) {
+      throw AppError.forbidden('Only administrators can import files from the server');
+    }
+
     const absolutePath = path.resolve(this.settings.importDir, relativePath);
 
     if (!isPathInside(this.settings.importDir, absolutePath)) {
@@ -91,26 +98,37 @@ export class MediaService {
       sizeBytes: info.size,
     };
 
-    return this.ingest(file, 'import', (key) => this.storage.copyIn(absolutePath, key));
+    return this.ingest(actor, file, 'import', (key) => this.storage.copyIn(absolutePath, key));
   }
 
-  list(query: MediaListQuery): Page<MediaFile> {
-    return this.repository.list(query);
-  }
-
-  getById(id: string): MediaFile {
-    const media = this.repository.findById(id);
-
-    if (!media) {
-      throw AppError.notFound('Media', id);
+  /**
+   * Regular users always get only their own files. Administrators get their own by default
+   * and everyone's with `scope: 'all'`.
+   */
+  list(
+    actor: AuthContext,
+    query: Omit<MediaListQuery, 'ownerId'> & { scope: 'mine' | 'all' },
+  ): Page<MediaFile> {
+    if (query.scope === 'all' && !isAdmin(actor)) {
+      throw AppError.forbidden('Only administrators can list all users’ files');
     }
 
-    return media;
+    const { scope, ...rest } = query;
+
+    return this.repository.list({ ...rest, ownerId: scope === 'all' ? undefined : actor.userId });
+  }
+
+  getById(actor: AuthContext, id: string): MediaFile {
+    return assertCanAccessMedia(actor, this.repository.findById(id), id);
   }
 
   /** Resolve the file to stream: the browser-compatible rendition when one exists. */
-  async getContent(id: string, variant: 'playback' | 'original'): Promise<MediaContent> {
-    const media = this.getById(id);
+  async getContent(
+    actor: AuthContext,
+    id: string,
+    variant: 'playback' | 'original',
+  ): Promise<MediaContent> {
+    const media = this.getById(actor, id);
     const usePlayback = variant === 'playback' && media.playbackKey !== null;
     const key = usePlayback ? (media.playbackKey as string) : media.storageKey;
 
@@ -132,13 +150,14 @@ export class MediaService {
   }
 
   /** Delete the database record (cascading to jobs/transcripts) and all stored binaries. */
-  async delete(id: string): Promise<void> {
-    this.getById(id);
+  async delete(actor: AuthContext, id: string): Promise<void> {
+    this.getById(actor, id);
     this.repository.delete(id);
     await this.storage.deletePrefix(StorageKeys.mediaPrefix(id));
   }
 
   private async ingest(
+    actor: AuthContext,
     file: IncomingFile,
     source: MediaSource,
     persist: (key: string) => Promise<void>,
@@ -166,6 +185,7 @@ export class MediaService {
     try {
       return this.repository.insert({
         id,
+        ownerId: actor.userId,
         originalName: file.originalName,
         source,
         storageKey,

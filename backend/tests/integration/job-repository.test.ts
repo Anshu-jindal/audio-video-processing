@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { openDatabase, type Database } from '../../src/db/database.js';
 import { runMigrations } from '../../src/db/migrator.js';
+import { UserRepository } from '../../src/modules/auth/user.repository.js';
 import { MediaRepository } from '../../src/modules/media/media.repository.js';
 import { JobRepository } from '../../src/modules/transcription/job.repository.js';
 import { isoFromNow } from '../../src/shared/utils/time.js';
@@ -22,11 +23,14 @@ describe('JobRepository (SQLite)', () => {
       language: 'en',
     });
 
+  let ownerId: string;
+
   const insertMedia = () => {
     const id = randomUUID();
 
     new MediaRepository(db).insert({
       id,
+      ownerId,
       originalName: 'a.mp3',
       source: 'upload',
       storageKey: `${id}/original.mp3`,
@@ -52,6 +56,13 @@ describe('JobRepository (SQLite)', () => {
     db = openDatabase(':memory:');
     runMigrations(db);
     jobs = new JobRepository(db);
+    ownerId = new UserRepository(db).insert({
+      id: randomUUID(),
+      email: 'owner@example.com',
+      name: 'Owner',
+      passwordHash: 'x',
+      role: 'user',
+    }).id;
     mediaId = insertMedia();
   });
 

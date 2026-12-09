@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { cpus } from 'node:os';
 import path from 'node:path';
@@ -46,7 +47,25 @@ const envSchema = z.object({
 
   SYNC_MAX_DURATION_SECONDS: z.coerce.number().positive().default(300),
   SYNC_TIMEOUT_SECONDS: z.coerce.number().positive().default(600),
+
+  JWT_SECRET: z.string().optional(),
+  JWT_ISSUER: z.string().min(1).default('verbatim'),
+  ACCESS_TOKEN_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
+  MEDIA_TOKEN_TTL_SECONDS: z.coerce.number().int().min(300).max(86_400).default(21_600),
+  REFRESH_IDLE_TTL_DAYS: z.coerce.number().positive().max(90).default(7),
+  REFRESH_ABSOLUTE_TTL_DAYS: z.coerce.number().positive().max(365).default(30),
+  COOKIE_SECURE: booleanString.optional(),
+  LOGIN_MAX_FAILURES: z.coerce.number().int().min(3).max(50).default(5),
+  LOGIN_LOCKOUT_MINUTES: z.coerce
+    .number()
+    .positive()
+    .max(24 * 60)
+    .default(15),
+  RATE_LIMIT_ENABLED: booleanString.default(true),
 });
+
+/** HS256 keys must be at least as long as the hash output (RFC 7518 §3.2). */
+const MIN_SECRET_LENGTH = 32;
 
 export type RawEnv = z.infer<typeof envSchema>;
 
@@ -88,6 +107,44 @@ export interface AppConfig {
     maxDurationMs: number;
     timeoutMs: number;
   };
+  auth: {
+    jwtSecret: Uint8Array;
+    /** True when no JWT_SECRET was configured and a random per-process key is in use. */
+    ephemeralSecret: boolean;
+    issuer: string;
+    accessTokenTtlSeconds: number;
+    mediaTokenTtlSeconds: number;
+    refreshIdleTtlMs: number;
+    refreshAbsoluteTtlMs: number;
+    cookieSecure: boolean;
+    loginMaxFailures: number;
+    loginLockoutMs: number;
+    rateLimitEnabled: boolean;
+  };
+}
+
+/**
+ * Production refuses to start without a strong secret. Development and tests fall back to a
+ * random per-process key: access tokens then die on restart, but refresh tokens are opaque
+ * values stored in the database, so clients silently obtain a new access token.
+ */
+function resolveJwtSecret(env: RawEnv): { key: Uint8Array; ephemeral: boolean } {
+  if (env.JWT_SECRET) {
+    if (env.JWT_SECRET.length < MIN_SECRET_LENGTH) {
+      throw new Error(`JWT_SECRET must be at least ${MIN_SECRET_LENGTH} characters long`);
+    }
+
+    return { key: new TextEncoder().encode(env.JWT_SECRET), ephemeral: false };
+  }
+
+  if (env.NODE_ENV === 'production') {
+    throw new Error(
+      'JWT_SECRET is required in production. Generate one with: ' +
+        `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`,
+    );
+  }
+
+  return { key: randomBytes(48), ephemeral: true };
 }
 
 const resolveFromRoot = (value: string): string => path.resolve(BACKEND_ROOT, value);
@@ -108,6 +165,12 @@ export function buildConfig(source: NodeJS.ProcessEnv = process.env): AppConfig 
   }
 
   const env = parsed.data;
+  const secret = resolveJwtSecret(env);
+  const dayMs = 24 * 60 * 60 * 1000;
+
+  if (env.REFRESH_ABSOLUTE_TTL_DAYS < env.REFRESH_IDLE_TTL_DAYS) {
+    throw new Error('REFRESH_ABSOLUTE_TTL_DAYS must be >= REFRESH_IDLE_TTL_DAYS');
+  }
 
   return {
     env: env.NODE_ENV,
@@ -148,6 +211,20 @@ export function buildConfig(source: NodeJS.ProcessEnv = process.env): AppConfig 
     sync: {
       maxDurationMs: env.SYNC_MAX_DURATION_SECONDS * 1000,
       timeoutMs: env.SYNC_TIMEOUT_SECONDS * 1000,
+    },
+    auth: {
+      jwtSecret: secret.key,
+      ephemeralSecret: secret.ephemeral,
+      issuer: env.JWT_ISSUER,
+      accessTokenTtlSeconds: env.ACCESS_TOKEN_TTL_SECONDS,
+      mediaTokenTtlSeconds: env.MEDIA_TOKEN_TTL_SECONDS,
+      refreshIdleTtlMs: env.REFRESH_IDLE_TTL_DAYS * dayMs,
+      refreshAbsoluteTtlMs: env.REFRESH_ABSOLUTE_TTL_DAYS * dayMs,
+      // Secure cookies are never sent over plain http://localhost, so default to prod only.
+      cookieSecure: env.COOKIE_SECURE ?? env.NODE_ENV === 'production',
+      loginMaxFailures: env.LOGIN_MAX_FAILURES,
+      loginLockoutMs: env.LOGIN_LOCKOUT_MINUTES * 60_000,
+      rateLimitEnabled: env.RATE_LIMIT_ENABLED,
     },
   };
 }

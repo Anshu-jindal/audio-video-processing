@@ -4,6 +4,8 @@ export type MediaSource = 'upload' | 'import';
 
 export interface MediaFile {
   id: string;
+  /** Null only for files uploaded before authentication existed and not yet adopted. */
+  ownerId: string | null;
   originalName: string;
   source: MediaSource;
   storageKey: string;
@@ -25,12 +27,19 @@ export interface MediaFile {
   updatedAt: string;
 }
 
-export type NewMediaFile = Omit<MediaFile, 'playbackKey' | 'createdAt' | 'updatedAt'>;
+export type NewMediaFile = Omit<
+  MediaFile,
+  'ownerId' | 'playbackKey' | 'createdAt' | 'updatedAt'
+> & {
+  ownerId: string;
+};
 
 export interface MediaListQuery {
   page: number;
   pageSize: number;
   search?: string;
+  /** Restrict to one owner; undefined lists everyone's files (administrators only). */
+  ownerId?: string;
 }
 
 export interface Page<T> {

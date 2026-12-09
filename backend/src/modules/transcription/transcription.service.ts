@@ -3,6 +3,7 @@ import path from 'node:path';
 
 import { AppError } from '../../shared/errors/app-error.js';
 import { ErrorCode } from '../../shared/errors/error-codes.js';
+import type { AuthContext } from '../auth/auth.types.js';
 import type { MediaService } from '../media/media.service.js';
 import type { JobQueue } from '../queue/job-queue.js';
 import type { JobRepository } from './job.repository.js';
@@ -45,6 +46,10 @@ const EXPORT_CONTENT_TYPES: Record<Exclude<TranscriptFormat, 'json'>, string> = 
 /** How long a media delete waits for a running FFmpeg process to exit after cancellation. */
 const CANCEL_SETTLE_TIMEOUT_MS = 15_000;
 
+/**
+ * Every public method takes the acting user. Jobs and transcripts have no owner of their
+ * own: access is always decided by the media file they belong to, via MediaService.getById.
+ */
 export class TranscriptionService {
   constructor(
     private readonly mediaService: MediaService,
@@ -55,8 +60,8 @@ export class TranscriptionService {
   ) {}
 
   /** Enqueue an asynchronous transcription job. */
-  requestTranscription(mediaId: string): TranscriptionJob {
-    this.mediaService.getById(mediaId);
+  requestTranscription(actor: AuthContext, mediaId: string): TranscriptionJob {
+    this.mediaService.getById(actor, mediaId);
 
     const active = this.jobs.findActiveByMedia(mediaId);
 
@@ -81,8 +86,8 @@ export class TranscriptionService {
    * Synchronous mode: enqueue and block until the job settles. Only offered for short
    * media — long files must use the async flow so HTTP requests don't hang for hours.
    */
-  async transcribeSync(mediaId: string): Promise<TranscriptView> {
-    const media = this.mediaService.getById(mediaId);
+  async transcribeSync(actor: AuthContext, mediaId: string): Promise<TranscriptView> {
+    const media = this.mediaService.getById(actor, mediaId);
 
     if (media.durationMs === null || media.durationMs > this.settings.syncMaxDurationMs) {
       throw new AppError(
@@ -92,7 +97,7 @@ export class TranscriptionService {
       );
     }
 
-    const job = this.requestTranscription(mediaId);
+    const job = this.requestTranscription(actor, mediaId);
     const outcome = await this.queue.waitForSettlement(job.id, this.settings.syncTimeoutMs);
 
     if (outcome.status !== 'completed') {
@@ -105,36 +110,36 @@ export class TranscriptionService {
       );
     }
 
-    return this.getTranscript(mediaId);
+    return this.getTranscript(actor, mediaId);
   }
 
-  getJob(jobId: string): TranscriptionJob {
+  getJob(actor: AuthContext, jobId: string): TranscriptionJob {
     const job = this.jobs.findById(jobId);
 
-    if (!job) {
+    if (!job || !this.canAccessMediaOf(actor, job)) {
       throw AppError.notFound('Job', jobId);
     }
 
     return job;
   }
 
-  listJobs(mediaId: string): TranscriptionJob[] {
-    this.mediaService.getById(mediaId);
+  listJobs(actor: AuthContext, mediaId: string): TranscriptionJob[] {
+    this.mediaService.getById(actor, mediaId);
 
     return this.jobs.listByMedia(mediaId);
   }
 
-  cancelJob(jobId: string): TranscriptionJob {
-    this.getJob(jobId);
+  cancelJob(actor: AuthContext, jobId: string): TranscriptionJob {
+    this.getJob(actor, jobId);
 
     if (!this.queue.cancel(jobId)) {
       throw AppError.conflict('Only queued or processing jobs can be cancelled');
     }
 
-    return this.getJob(jobId);
+    return this.getJob(actor, jobId);
   }
 
-  /** Stop any in-flight work for a media file (before deleting it). */
+  /** Stop any in-flight work for a media file (before deleting it). Caller has checked access. */
   async cancelActiveForMedia(mediaId: string): Promise<void> {
     const active = this.jobs.findActiveByMedia(mediaId);
 
@@ -151,8 +156,8 @@ export class TranscriptionService {
     }
   }
 
-  getTranscript(mediaId: string, range: SegmentRange = {}): TranscriptView {
-    this.mediaService.getById(mediaId);
+  getTranscript(actor: AuthContext, mediaId: string, range: SegmentRange = {}): TranscriptView {
+    this.mediaService.getById(actor, mediaId);
 
     const transcript = this.transcripts.findCurrentForMedia(mediaId);
 
@@ -162,7 +167,7 @@ export class TranscriptionService {
       });
     }
 
-    const job = this.getJob(transcript.jobId);
+    const job = this.jobs.findById(transcript.jobId) as TranscriptionJob;
 
     return {
       transcript,
@@ -172,9 +177,13 @@ export class TranscriptionService {
     };
   }
 
-  exportTranscript(mediaId: string, format: Exclude<TranscriptFormat, 'json'>): TranscriptExport {
-    const media = this.mediaService.getById(mediaId);
-    const { segments } = this.getTranscript(mediaId);
+  exportTranscript(
+    actor: AuthContext,
+    mediaId: string,
+    format: Exclude<TranscriptFormat, 'json'>,
+  ): TranscriptExport {
+    const media = this.mediaService.getById(actor, mediaId);
+    const { segments } = this.getTranscript(actor, mediaId);
     const baseName = path.parse(media.originalName).name;
 
     const renderers = { srt: toSrt, vtt: toVtt, txt: toPlainText } as const;
@@ -184,5 +193,14 @@ export class TranscriptionService {
       contentType: EXPORT_CONTENT_TYPES[format],
       fileName: `${baseName}.${format}`,
     };
+  }
+
+  private canAccessMediaOf(actor: AuthContext, job: TranscriptionJob): boolean {
+    try {
+      this.mediaService.getById(actor, job.mediaId);
+      return true;
+    } catch {
+      return false;
+    }
   }
 }

@@ -4,6 +4,7 @@ import type { MediaFile, MediaListQuery, NewMediaFile, Page } from './media.type
 
 interface MediaRow {
   id: string;
+  owner_id: string | null;
   original_name: string;
   source: MediaFile['source'];
   storage_key: string;
@@ -27,6 +28,7 @@ interface MediaRow {
 
 const toMediaFile = (row: MediaRow): MediaFile => ({
   id: row.id,
+  ownerId: row.owner_id,
   originalName: row.original_name,
   source: row.source,
   storageKey: row.storage_key,
@@ -60,13 +62,13 @@ export class MediaRepository {
     this.db
       .prepare(
         `INSERT INTO media_files (
-           id, original_name, source, storage_key, extension, mime_type, size_bytes,
+           id, owner_id, original_name, source, storage_key, extension, mime_type, size_bytes,
            media_kind, container_format, duration_ms, bit_rate,
            audio_codec, audio_sample_rate, audio_channels,
            video_codec, video_width, video_height,
            created_at, updated_at
          ) VALUES (
-           @id, @originalName, @source, @storageKey, @extension, @mimeType, @sizeBytes,
+           @id, @ownerId, @originalName, @source, @storageKey, @extension, @mimeType, @sizeBytes,
            @kind, @containerFormat, @durationMs, @bitRate,
            @audioCodec, @audioSampleRate, @audioChannels,
            @videoCodec, @videoWidth, @videoHeight,
@@ -86,9 +88,14 @@ export class MediaRepository {
     return row ? toMediaFile(row) : null;
   }
 
-  list({ page, pageSize, search }: MediaListQuery): Page<MediaFile> {
-    const where = search ? `WHERE original_name LIKE @pattern ESCAPE '\\'` : '';
+  list({ page, pageSize, search, ownerId }: MediaListQuery): Page<MediaFile> {
+    const conditions = [
+      ...(ownerId !== undefined ? ['owner_id = @ownerId'] : []),
+      ...(search ? [`original_name LIKE @pattern ESCAPE '\\'`] : []),
+    ];
+    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const params = {
+      ownerId: ownerId ?? null,
       pattern: search ? toLikePattern(search) : null,
       limit: pageSize,
       offset: (page - 1) * pageSize,

@@ -17,6 +17,8 @@ export const listMediaQuerySchema = z.object({
     .max(200)
     .optional()
     .transform((value) => value || undefined),
+  /** `all` (administrators only) lists every user's files. */
+  scope: z.enum(['mine', 'all']).default('mine'),
 });
 
 export const uploadQuerySchema = z.object({

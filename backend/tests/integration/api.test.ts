@@ -5,28 +5,38 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { CORRUPT_CONTENT } from '../helpers/fakes.js';
-import { createTestContext, waitFor, type TestContext } from '../helpers/test-context.js';
+import {
+  createTestContext,
+  waitFor,
+  type TestContext,
+  type TestUser,
+} from '../helpers/test-context.js';
 
 const MISSING_ID = '00000000-0000-4000-8000-000000000000';
 
 describe('REST API', () => {
   let ctx: TestContext;
+  let admin: TestUser;
+
+  /** Supertest agent that sends the (first, therefore admin) user's access token. */
+  const api = () => request.agent(ctx.app).set('Authorization', admin.bearer);
+
+  const reset = async (env: Record<string, string> = {}) => {
+    ctx = createTestContext(env);
+    admin = await ctx.createUser({ name: 'Admin' });
+    ctx.container.queue.start();
+  };
 
   const upload = (fileName = 'meeting.mp3', query = '') =>
-    request(ctx.app)
-      .post(`/api/media${query}`)
-      .attach('file', Buffer.from('fake media bytes'), fileName);
+    api().post(`/api/media${query}`).attach('file', Buffer.from('fake media bytes'), fileName);
 
   const waitForStatus = (mediaId: string, status: string) =>
     waitFor(async () => {
-      const res = await request(ctx.app).get(`/api/media/${mediaId}`);
+      const res = await api().get(`/api/media/${mediaId}`);
       return res.body.data.status === status;
     });
 
-  beforeEach(() => {
-    ctx = createTestContext();
-    ctx.container.queue.start();
-  });
+  beforeEach(() => reset());
 
   afterEach(async () => {
     await ctx.dispose();
@@ -34,7 +44,7 @@ describe('REST API', () => {
 
   describe('GET /api/health', () => {
     it('reports capabilities and limits', async () => {
-      const res = await request(ctx.app).get('/api/health').expect(200);
+      const res = await api().get('/api/health').expect(200);
 
       expect(res.body.data).toMatchObject({
         status: 'ok',
@@ -80,24 +90,24 @@ describe('REST API', () => {
     });
 
     it('rejects corrupted media with 422 and leaves no stored file', async () => {
-      const res = await request(ctx.app)
+      const res = await api()
         .post('/api/media')
         .attach('file', Buffer.from(CORRUPT_CONTENT), 'broken.mp3')
         .expect(422);
 
       expect(res.body.error.code).toBe('MEDIA_CORRUPTED');
-      expect((await request(ctx.app).get('/api/media')).body.meta.total).toBe(0);
+      expect((await api().get('/api/media')).body.meta.total).toBe(0);
     });
 
     it('rejects requests without a file', async () => {
-      const res = await request(ctx.app).post('/api/media').field('x', 'y').expect(400);
+      const res = await api().post('/api/media').field('x', 'y').expect(400);
 
       expect(res.body.error.code).toBe('FILE_REQUIRED');
     });
 
     it('enforces the maximum upload size with 413', async () => {
       await ctx.dispose();
-      ctx = createTestContext({ MAX_UPLOAD_MB: '0.00001' });
+      await reset({ MAX_UPLOAD_MB: '0.00001' });
 
       const res = await upload().expect(413);
 
@@ -111,7 +121,7 @@ describe('REST API', () => {
       mkdirSync(path.join(inbox, 'batch'), { recursive: true });
       writeFileSync(path.join(inbox, 'batch', 'call.wav'), 'bytes');
 
-      const res = await request(ctx.app)
+      const res = await api()
         .post('/api/media/import')
         .send({ path: 'batch/call.wav' })
         .expect(201);
@@ -120,7 +130,7 @@ describe('REST API', () => {
     });
 
     it('blocks path traversal outside the import directory', async () => {
-      const res = await request(ctx.app)
+      const res = await api()
         .post('/api/media/import')
         .send({ path: '../../etc/passwd' })
         .expect(400);
@@ -129,7 +139,7 @@ describe('REST API', () => {
     });
 
     it('returns 404 for missing files', async () => {
-      await request(ctx.app).post('/api/media/import').send({ path: 'nope.mp3' }).expect(404);
+      await api().post('/api/media/import').send({ path: 'nope.mp3' }).expect(404);
     });
   });
 
@@ -139,19 +149,19 @@ describe('REST API', () => {
       await upload('beta.mp3');
       await upload('gamma.mp3');
 
-      const page = await request(ctx.app).get('/api/media?page=1&pageSize=2').expect(200);
+      const page = await api().get('/api/media?page=1&pageSize=2').expect(200);
       expect(page.body.data.map((m: { name: string }) => m.name)).toEqual([
         'gamma.mp3',
         'beta.mp3',
       ]);
       expect(page.body.meta).toEqual({ page: 1, pageSize: 2, total: 3, totalPages: 2 });
 
-      const search = await request(ctx.app).get('/api/media?search=alp').expect(200);
+      const search = await api().get('/api/media?search=alp').expect(200);
       expect(search.body.data).toHaveLength(1);
     });
 
     it('validates query parameters', async () => {
-      const res = await request(ctx.app).get('/api/media?pageSize=1000').expect(400);
+      const res = await api().get('/api/media?pageSize=1000').expect(400);
 
       expect(res.body.error.details.fields[0].field).toBe('pageSize');
     });
@@ -161,7 +171,7 @@ describe('REST API', () => {
     it('streams with HTTP range support', async () => {
       const { body } = await upload();
 
-      const res = await request(ctx.app)
+      const res = await api()
         .get(`/api/media/${body.data.id}/content`)
         .set('Range', 'bytes=0-3')
         .expect(206);
@@ -174,10 +184,10 @@ describe('REST API', () => {
       const { body } = await upload('clip.avi');
       await waitForStatus(body.data.id, 'completed');
 
-      const media = await request(ctx.app).get(`/api/media/${body.data.id}`).expect(200);
+      const media = await api().get(`/api/media/${body.data.id}`).expect(200);
       expect(media.body.data.playback).toMatchObject({ status: 'ready', converted: true });
 
-      const res = await request(ctx.app).get(`/api/media/${body.data.id}/content`).expect(200);
+      const res = await api().get(`/api/media/${body.data.id}/content`).expect(200);
       expect(res.headers['content-type']).toBe('video/mp4');
     });
   });
@@ -186,19 +196,15 @@ describe('REST API', () => {
     it('async: 202 + job polling + transcript retrieval', async () => {
       const { body } = await upload('talk.mp3', '?transcribe=false');
 
-      const created = await request(ctx.app)
-        .post(`/api/media/${body.data.id}/transcriptions`)
-        .expect(202);
+      const created = await api().post(`/api/media/${body.data.id}/transcriptions`).expect(202);
       expect(created.headers.location).toBe(`/api/jobs/${created.body.data.id}`);
 
       await waitFor(async () => {
-        const job = await request(ctx.app).get(`/api/jobs/${created.body.data.id}`);
+        const job = await api().get(`/api/jobs/${created.body.data.id}`);
         return job.body.data.status === 'completed';
       });
 
-      const transcript = await request(ctx.app)
-        .get(`/api/media/${body.data.id}/transcript`)
-        .expect(200);
+      const transcript = await api().get(`/api/media/${body.data.id}/transcript`).expect(200);
       expect(transcript.body.data).toMatchObject({
         status: 'completed',
         isPartial: false,
@@ -215,7 +221,7 @@ describe('REST API', () => {
     it('sync: returns the finished transcript in the response', async () => {
       const { body } = await upload('short.mp3', '?transcribe=false');
 
-      const res = await request(ctx.app)
+      const res = await api()
         .post(`/api/media/${body.data.id}/transcriptions?mode=sync`)
         .expect(200);
 
@@ -224,11 +230,10 @@ describe('REST API', () => {
 
     it('sync: refuses media longer than the sync limit', async () => {
       await ctx.dispose();
-      ctx = createTestContext({ SYNC_MAX_DURATION_SECONDS: '5' });
-      ctx.container.queue.start();
+      await reset({ SYNC_MAX_DURATION_SECONDS: '5' });
 
       const { body } = await upload('long.mp3', '?transcribe=false');
-      const res = await request(ctx.app)
+      const res = await api()
         .post(`/api/media/${body.data.id}/transcriptions?mode=sync`)
         .expect(422);
 
@@ -239,9 +244,7 @@ describe('REST API', () => {
       ctx.fakes.transcriber.hang = true;
       const { body } = await upload();
 
-      const res = await request(ctx.app)
-        .post(`/api/media/${body.data.id}/transcriptions`)
-        .expect(409);
+      const res = await api().post(`/api/media/${body.data.id}/transcriptions`).expect(409);
 
       expect(res.body.error.details.jobId).toBe(body.data.latestJob.id);
     });
@@ -250,9 +253,7 @@ describe('REST API', () => {
       const { body } = await upload();
       await waitForStatus(body.data.id, 'completed');
 
-      const res = await request(ctx.app).get(
-        `/api/media/${body.data.id}/transcript?fromMs=9500&toMs=12000`,
-      );
+      const res = await api().get(`/api/media/${body.data.id}/transcript?fromMs=9500&toMs=12000`);
 
       expect(res.body.data.segments.map((s: { id: number }) => s.id)).toEqual([2]);
     });
@@ -261,13 +262,11 @@ describe('REST API', () => {
       const { body } = await upload('talk.mp3');
       await waitForStatus(body.data.id, 'completed');
 
-      const srt = await request(ctx.app).get(
-        `/api/media/${body.data.id}/transcript?format=srt&download=true`,
-      );
+      const srt = await api().get(`/api/media/${body.data.id}/transcript?format=srt&download=true`);
       expect(srt.headers['content-disposition']).toContain('talk.srt');
       expect(srt.text).toContain('00:00:00,000 --> 00:00:04,000');
 
-      const vtt = await request(ctx.app).get(`/api/media/${body.data.id}/transcript?format=vtt`);
+      const vtt = await api().get(`/api/media/${body.data.id}/transcript?format=vtt`);
       expect(vtt.headers['content-type']).toContain('text/vtt');
       expect(vtt.text.startsWith('WEBVTT')).toBe(true);
     });
@@ -277,22 +276,18 @@ describe('REST API', () => {
       const { body } = await upload();
       await waitFor(() => ctx.fakes.transcriber.calls.length > 0);
 
-      const res = await request(ctx.app)
-        .post(`/api/jobs/${body.data.latestJob.id}/cancel`)
-        .expect(200);
+      const res = await api().post(`/api/jobs/${body.data.latestJob.id}/cancel`).expect(200);
       expect(res.body.data.status).toBe('cancelled');
 
-      await request(ctx.app).post(`/api/jobs/${body.data.latestJob.id}/cancel`).expect(409);
+      await api().post(`/api/jobs/${body.data.latestJob.id}/cancel`).expect(409);
     });
 
     it('lists job history for a media file', async () => {
       const { body } = await upload();
       await waitForStatus(body.data.id, 'completed');
-      await request(ctx.app).post(`/api/media/${body.data.id}/transcriptions`).expect(202);
+      await api().post(`/api/media/${body.data.id}/transcriptions`).expect(202);
 
-      const res = await request(ctx.app)
-        .get(`/api/media/${body.data.id}/transcriptions`)
-        .expect(200);
+      const res = await api().get(`/api/media/${body.data.id}/transcriptions`).expect(200);
 
       expect(res.body.data).toHaveLength(2);
     });
@@ -304,33 +299,33 @@ describe('REST API', () => {
       const { body } = await upload();
       await waitFor(() => ctx.fakes.transcriber.calls.length > 0);
 
-      await request(ctx.app).delete(`/api/media/${body.data.id}`).expect(204);
+      await api().delete(`/api/media/${body.data.id}`).expect(204);
 
-      await request(ctx.app).get(`/api/media/${body.data.id}`).expect(404);
-      await request(ctx.app).get(`/api/media/${body.data.id}/content`).expect(404);
+      await api().get(`/api/media/${body.data.id}`).expect(404);
+      await api().get(`/api/media/${body.data.id}/content`).expect(404);
     });
   });
 
   describe('errors', () => {
     it('returns a consistent 404 envelope for unknown ids and routes', async () => {
-      const missing = await request(ctx.app).get(`/api/media/${MISSING_ID}`).expect(404);
+      const missing = await api().get(`/api/media/${MISSING_ID}`).expect(404);
       expect(missing.body.error).toMatchObject({
         code: 'NOT_FOUND',
         requestId: expect.any(String),
       });
 
-      await request(ctx.app).get(`/api/media/${MISSING_ID}/transcript`).expect(404);
-      await request(ctx.app).get('/api/does-not-exist').expect(404);
+      await api().get(`/api/media/${MISSING_ID}/transcript`).expect(404);
+      await api().get('/api/does-not-exist').expect(404);
     });
 
     it('validates UUID path params', async () => {
-      const res = await request(ctx.app).get('/api/jobs/not-a-uuid').expect(400);
+      const res = await api().get('/api/jobs/not-a-uuid').expect(400);
 
       expect(res.body.error.code).toBe('VALIDATION_ERROR');
     });
 
     it('rejects malformed JSON bodies', async () => {
-      const res = await request(ctx.app)
+      const res = await api()
         .post('/api/media/import')
         .set('Content-Type', 'application/json')
         .send('{"path":')

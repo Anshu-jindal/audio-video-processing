@@ -23,7 +23,18 @@ import {
 import { LocalStorageProvider } from './infrastructure/storage/local-storage-provider.js';
 import type { StorageProvider } from './infrastructure/storage/storage-provider.js';
 import { uploadTempDir } from './infrastructure/storage/temp-janitor.js';
+import { createAuthMiddleware } from './http/middleware/authenticate.js';
+import { AdminController } from './modules/admin/admin.controller.js';
+import { AdminService } from './modules/admin/admin.service.js';
+import { AuthController } from './modules/auth/auth.controller.js';
+import { AuthService } from './modules/auth/auth.service.js';
+import { LoginThrottle } from './modules/auth/login-throttle.js';
+import { PasswordHasher } from './modules/auth/password-hasher.js';
+import { SessionRepository } from './modules/auth/session.repository.js';
+import { TokenService } from './modules/auth/token-service.js';
+import { UserRepository } from './modules/auth/user.repository.js';
 import { HealthService } from './modules/health/health.service.js';
+import { SettingsRepository } from './modules/settings/settings.repository.js';
 import { MediaController } from './modules/media/media.controller.js';
 import { MediaRepository } from './modules/media/media.repository.js';
 import { MediaService } from './modules/media/media.service.js';
@@ -47,6 +58,8 @@ export interface MediaAdapters {
 export interface ContainerOverrides {
   adapters?: Partial<MediaAdapters>;
   storage?: StorageProvider;
+  /** Tests use cheaper argon2 parameters to keep the suite fast. */
+  passwordHasher?: PasswordHasher;
 }
 
 export type Container = ReturnType<typeof createContainer>;
@@ -141,6 +154,42 @@ export function createContainer(
     queueConcurrency: config.queue.concurrency,
   });
 
+  // Authentication & administration
+  const userRepository = new UserRepository(db);
+  const sessionRepository = new SessionRepository(db);
+  const settingsRepository = new SettingsRepository(db);
+
+  const authService = new AuthService(
+    db,
+    userRepository,
+    sessionRepository,
+    settingsRepository,
+    overrides.passwordHasher ?? new PasswordHasher(),
+    new TokenService({
+      secret: config.auth.jwtSecret,
+      issuer: config.auth.issuer,
+      accessTokenTtlSeconds: config.auth.accessTokenTtlSeconds,
+      mediaTokenTtlSeconds: config.auth.mediaTokenTtlSeconds,
+    }),
+    new LoginThrottle(db, {
+      maxFailures: config.auth.loginMaxFailures,
+      lockoutMs: config.auth.loginLockoutMs,
+    }),
+    {
+      refreshIdleTtlMs: config.auth.refreshIdleTtlMs,
+      refreshAbsoluteTtlMs: config.auth.refreshAbsoluteTtlMs,
+    },
+    logger.child({ component: 'auth' }),
+  );
+
+  const adminService = new AdminService(
+    db,
+    userRepository,
+    sessionRepository,
+    settingsRepository,
+    logger.child({ component: 'admin' }),
+  );
+
   return {
     config,
     logger,
@@ -150,11 +199,28 @@ export function createContainer(
       media: mediaRepository,
       jobs: jobRepository,
       transcripts: transcriptRepository,
+      users: userRepository,
+      sessions: sessionRepository,
     },
-    services: { media: mediaService, transcription: transcriptionService, health: healthService },
+    services: {
+      media: mediaService,
+      transcription: transcriptionService,
+      health: healthService,
+      auth: authService,
+      admin: adminService,
+    },
+    authMiddleware: createAuthMiddleware(authService),
     controllers: {
-      media: new MediaController(mediaService, transcriptionService, jobRepository),
+      media: new MediaController(
+        mediaService,
+        transcriptionService,
+        jobRepository,
+        userRepository,
+        authService,
+      ),
       transcription: new TranscriptionController(transcriptionService),
+      auth: new AuthController(authService, settingsRepository, config.auth.cookieSecure),
+      admin: new AdminController(adminService),
     },
     uploadTempDir: uploadTempDir(config.paths.temp),
     importDir: path.resolve(config.paths.import),

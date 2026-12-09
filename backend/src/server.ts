@@ -6,6 +6,7 @@ import { createLogger } from './shared/logger.js';
 import { ensureDir } from './shared/utils/fs.js';
 
 const SHUTDOWN_GRACE_MS = 10_000;
+const AUTH_PURGE_INTERVAL_MS = 60 * 60_000;
 
 async function main(): Promise<void> {
   loadEnvFile();
@@ -30,6 +31,22 @@ async function main(): Promise<void> {
       'Starting in degraded mode — transcription may be unavailable',
     );
   }
+
+  if (config.auth.ephemeralSecret) {
+    logger.warn(
+      'JWT_SECRET is not set: using a random per-process key. Access tokens will not survive a ' +
+        'restart (clients refresh transparently). Set JWT_SECRET in backend/.env for stable tokens.',
+    );
+  }
+
+  // Auth housekeeping: drop expired sessions and stale lockout records hourly.
+  const purgeAuth = () => {
+    const purged = container.services.auth.purgeExpired();
+    if (purged.sessions || purged.loginAttempts) logger.info(purged, 'Expired auth records purged');
+  };
+  purgeAuth();
+  const authJanitor = setInterval(purgeAuth, AUTH_PURGE_INTERVAL_MS);
+  authJanitor.unref();
 
   const app = createApp(container);
   container.queue.start();
