@@ -15,7 +15,9 @@ import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { getErrorMessage } from '@/lib/api/api-error';
 import type { Media } from '@/lib/api/types';
 import { LIBRARY_PAGE_SIZE } from '@/lib/constants';
+import { useCurrentUser } from '../auth/auth-context';
 import { MediaTable } from './media-table/media-table';
+import { ScopeToggle } from './scope-toggle';
 import { MediaTableSkeleton } from './media-table/media-table-skeleton';
 import { UploadDropzone } from './upload/upload-dropzone';
 import { UploadQueueList } from './upload/upload-queue-list';
@@ -24,13 +26,21 @@ export function LibraryPage() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const [pendingDelete, setPendingDelete] = useState<Media | null>(null);
+  const [scope, setScope] = useState<'mine' | 'all'>('mine');
+  const isAdmin = useCurrentUser().role === 'admin';
 
   const debouncedSearch = useDebouncedValue(search.trim());
   const { data, isPending, isError, error, refetch, isFetching } = useMediaList({
     page,
     pageSize: LIBRARY_PAGE_SIZE,
     search: debouncedSearch || undefined,
+    scope,
   });
+
+  const onScopeChange = (value: 'mine' | 'all') => {
+    setScope(value);
+    setPage(1);
+  };
   const deleteMedia = useDeleteMedia();
 
   const onSearchChange = (value: string) => {
@@ -64,18 +74,23 @@ export function LibraryPage() {
         <Card>
           <div className="flex flex-col gap-3 border-b border-border px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h2 className="text-[15px] font-semibold text-fg">Your files</h2>
+              <h2 className="text-[15px] font-semibold text-fg">
+                {scope === 'all' ? 'All files' : 'Your files'}
+              </h2>
               <p className="text-[13px] text-fg-muted">
                 {data ? `${data.meta.total} ${data.meta.total === 1 ? 'file' : 'files'}` : ' '}
               </p>
             </div>
-            <SearchInput
-              value={search}
-              onChange={onSearchChange}
-              placeholder="Search by file name"
-              aria-label="Search files"
-              className="w-full sm:w-72"
-            />
+            <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
+              {isAdmin && <ScopeToggle value={scope} onChange={onScopeChange} />}
+              <SearchInput
+                value={search}
+                onChange={onSearchChange}
+                placeholder="Search by file name"
+                aria-label="Search files"
+                className="w-full sm:w-64"
+              />
+            </div>
           </div>
 
           {isPending ? (
@@ -111,7 +126,11 @@ export function LibraryPage() {
             )
           ) : (
             <>
-              <MediaTable items={data.items} onDelete={setPendingDelete} />
+              <MediaTable
+                items={data.items}
+                onDelete={setPendingDelete}
+                showOwner={scope === 'all'}
+              />
               {data.meta.totalPages > 1 && (
                 <Pagination
                   page={data.meta.page}

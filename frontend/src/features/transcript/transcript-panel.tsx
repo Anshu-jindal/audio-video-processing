@@ -92,7 +92,7 @@ export function TranscriptPanel({
           ) : null}
         </div>
         <TranscriptDownloadMenu
-          mediaId={media.id}
+          links={media.links.transcript}
           disabled={!hasSegments || transcript?.isPartial}
         />
       </div>

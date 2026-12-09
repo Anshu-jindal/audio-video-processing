@@ -13,11 +13,14 @@ export function HealthBanner() {
     message =
       'Cannot reach the API server. Data shown may be out of date — retrying automatically.';
   } else if (data && !data.capabilities.transcription) {
-    const failing = Object.entries(data.checks)
-      .filter(([, check]) => !check.ok)
-      .map(([, check]) => check.detail);
+    // Dependency details are only sent to administrators; everyone else gets a generic notice.
+    const failing = Object.values(data.checks ?? {})
+      .filter((check) => !check.ok)
+      .map((check) => check.detail);
 
-    message = `Transcription is temporarily unavailable. ${failing.join(' · ')}`;
+    message = failing.length
+      ? `Transcription is temporarily unavailable. ${failing.join(' · ')}`
+      : 'Transcription is temporarily unavailable. Uploads are saved and can be transcribed later.';
   }
 
   if (!message) return null;

@@ -44,6 +44,18 @@ export const makeMedia = (overrides: Partial<Media> = {}): Media => ({
     status: 'ready',
     converted: false,
   },
+  links: {
+    stream: '/api/media/media-1/content?token=t',
+    original: '/api/media/media-1/content?variant=original&token=t',
+    download: '/api/media/media-1/content?variant=original&download=true&token=t',
+    transcript: {
+      srt: '/api/media/media-1/transcript?format=srt&token=t',
+      vtt: '/api/media/media-1/transcript?format=vtt&token=t',
+      txt: '/api/media/media-1/transcript?format=txt&token=t',
+    },
+    expiresAt: '2026-01-01T06:00:00.000Z',
+  },
+  owner: { id: 'user-1', name: 'Ada Lovelace', email: 'ada@example.com' },
   status: 'completed',
   latestJob: makeJob(),
   createdAt: '2026-01-01T00:00:00.000Z',

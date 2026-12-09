@@ -4,7 +4,6 @@ import { Link } from 'react-router-dom';
 import { PageHeader } from '@/components/layout/page-header';
 import { MediaStatusBadge } from '@/components/media/media-status-badge';
 import { Button } from '@/components/ui/button';
-import { mediaApi } from '@/lib/api/endpoints';
 import type { Media } from '@/lib/api/types';
 import { formatBytes, formatDuration } from '@/utils/format';
 import { isActiveStatus } from '@/utils/media-status';
@@ -63,7 +62,7 @@ export function MediaDetailHeader({
             </Button>
           )}
           <a
-            href={mediaApi.downloadUrl(media.id)}
+            href={media.links.download}
             className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-[13px] font-medium text-fg shadow-card transition-colors hover:bg-surface-hover"
           >
             <Download className="size-3.5" /> Download

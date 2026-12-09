@@ -15,14 +15,17 @@ export function SystemStatus() {
 
   return (
     <div
-      className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs text-fg-muted"
+      role="status"
+      aria-label={state.label}
+      className="flex items-center gap-2 rounded-full border border-border bg-surface px-2.5 py-1 text-xs text-fg-muted md:px-3"
       title={
-        data ? `Queue: ${data.queue.running}/${data.queue.concurrency} workers busy` : undefined
+        data?.queue
+          ? `${state.label} · Queue: ${data.queue.running}/${data.queue.concurrency} workers busy`
+          : state.label
       }
     >
       <span className={cn('size-2 rounded-full', state.dot)} aria-hidden />
-      <span className="hidden sm:inline">{state.label}</span>
-      <span className="sm:hidden">{isError ? 'Offline' : 'Status'}</span>
+      <span className="hidden md:inline">{state.label}</span>
     </div>
   );
 }

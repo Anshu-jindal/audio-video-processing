@@ -2,13 +2,14 @@ import { Download, FileCode2, FileText, Subtitles } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { DropdownMenu } from '@/components/ui/dropdown-menu';
-import { transcriptionApi } from '@/lib/api/endpoints';
+import type { Media } from '@/lib/api/types';
 
+/** Export links are pre-signed by the API (per-file, read-only token), so plain <a> works. */
 export function TranscriptDownloadMenu({
-  mediaId,
+  links,
   disabled,
 }: {
-  mediaId: string;
+  links: Media['links']['transcript'];
   disabled?: boolean;
 }) {
   return (
@@ -31,19 +32,22 @@ export function TranscriptDownloadMenu({
           key: 'srt',
           label: 'Subtitles (.srt)',
           icon: <Subtitles className="size-4" />,
-          href: transcriptionApi.exportUrl(mediaId, 'srt'),
+          href: links.srt,
+          download: true,
         },
         {
           key: 'vtt',
           label: 'WebVTT (.vtt)',
           icon: <FileCode2 className="size-4" />,
-          href: transcriptionApi.exportUrl(mediaId, 'vtt'),
+          href: links.vtt,
+          download: true,
         },
         {
           key: 'txt',
           label: 'Plain text (.txt)',
           icon: <FileText className="size-4" />,
-          href: transcriptionApi.exportUrl(mediaId, 'txt'),
+          href: links.txt,
+          download: true,
         },
       ]}
     />

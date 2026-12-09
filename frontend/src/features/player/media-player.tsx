@@ -2,7 +2,6 @@ import { Download, Loader2, MonitorX, Pause, Play } from 'lucide-react';
 import { useCallback, useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { mediaApi } from '@/lib/api/endpoints';
 import type { Media } from '@/lib/api/types';
 import { cn } from '@/utils/cn';
 import { AudioVisualizer } from './audio-visualizer';
@@ -180,7 +179,7 @@ function PlaybackUnavailable({ media, error }: { media: Media; error?: string })
             className="mt-4"
             size="sm"
             leadingIcon={<Download className="size-4" />}
-            onClick={() => window.open(mediaApi.downloadUrl(media.id), '_self')}
+            onClick={() => window.open(media.links.download, '_self')}
           >
             Download original
           </Button>

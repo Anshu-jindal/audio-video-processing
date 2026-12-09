@@ -51,15 +51,71 @@ export interface Media {
     height: number | null;
   };
   playback: {
+    /** Signed URL (`?token=`) usable directly in <video>/<audio>. */
     url: string;
     originalUrl: string;
     status: PlaybackStatus;
     converted: boolean;
   };
+  /** Signed, per-file URLs for links the browser opens itself (downloads, exports). */
+  links: {
+    stream: string;
+    original: string;
+    download: string;
+    transcript: { srt: string; vtt: string; txt: string };
+    expiresAt: string;
+  };
+  owner: { id: string; name: string; email: string } | null;
   status: MediaStatus;
   latestJob: Job | null;
   createdAt: string;
   updatedAt: string;
+}
+
+// ─── Authentication ─────────────────────────────────────────────────────
+
+export type Role = 'admin' | 'user';
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  status: 'active' | 'disabled';
+  lastLoginAt: string | null;
+  createdAt: string;
+}
+
+export interface AuthPayload {
+  user: User;
+  accessToken: string;
+  tokenType: 'Bearer';
+  expiresAt: string;
+}
+
+export interface AuthConfig {
+  signupEnabled: boolean;
+  password: { minLength: number; maxLength: number };
+}
+
+export interface ActiveSession {
+  id: string;
+  current: boolean;
+  device: string;
+  userAgent: string | null;
+  ipAddress: string | null;
+  createdAt: string;
+  lastUsedAt: string;
+  expiresAt: string;
+}
+
+export interface AdminUser extends User {
+  mediaCount: number;
+  activeSessionCount: number;
+}
+
+export interface AppSettings {
+  signupEnabled: boolean;
 }
 
 export interface Segment {
@@ -92,8 +148,9 @@ export interface DependencyCheck {
 export interface Health {
   status: 'ok' | 'degraded';
   capabilities: { upload: boolean; transcription: boolean };
-  checks: Record<'database' | 'ffmpeg' | 'ffprobe' | 'whisperFilter' | 'model', DependencyCheck>;
-  queue: { running: number; concurrency: number };
+  /** Administrators only: dependency details are hidden from everyone else. */
+  checks?: Record<'database' | 'ffmpeg' | 'ffprobe' | 'whisperFilter' | 'model', DependencyCheck>;
+  queue?: { running: number; concurrency: number };
   limits: {
     maxUploadBytes: number;
     syncMaxDurationMs: number;

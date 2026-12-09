@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 
 import { ToastProvider } from '@/components/feedback/toast-provider';
-import { UploadQueueProvider } from '@/features/library/upload/upload-queue-context';
+import { AuthProvider } from '@/features/auth/auth-provider';
 import { ApiError } from '@/lib/api/api-error';
 
 function createQueryClient() {
@@ -26,7 +26,7 @@ export function AppProviders({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <UploadQueueProvider>{children}</UploadQueueProvider>
+        <AuthProvider>{children}</AuthProvider>
       </ToastProvider>
     </QueryClientProvider>
   );
