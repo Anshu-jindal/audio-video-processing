@@ -7,11 +7,18 @@ Everything runs locally with open-source software. Speech recognition is done by
 `whisper` filter** (FFmpeg ≥ 8) running an open-source whisper.cpp model offline. No paid or cloud AI
 services are used.
 
+Accounts are secured with **JWT access tokens and rotating refresh tokens**. Every user's files are private,
+and an admin role manages users. See [docs/security.md](docs/security.md).
+
 ![Synchronized transcript](docs/screenshots/transcript-sync.png)
 
 | Library                                  | Live processing                                | Video + captions (dark mode)              |
 | ---------------------------------------- | ---------------------------------------------- | ----------------------------------------- |
 | ![Library](docs/screenshots/library.png) | ![Processing](docs/screenshots/processing.png) | ![Video](docs/screenshots/video-dark.png) |
+
+| Sign in                                     | Account & sessions                            | User management (admin)                         |
+| ------------------------------------------- | --------------------------------------------- | ----------------------------------------------- |
+| ![Sign in](docs/screenshots/auth-login.png) | ![Account](docs/screenshots/auth-account.png) | ![Users](docs/screenshots/auth-admin-users.png) |
 
 ---
 
@@ -21,18 +28,20 @@ services are used.
 2. [Tech stack](#tech-stack)
 3. [Quick start](#quick-start)
 4. [Project structure](#project-structure)
-5. [API overview](#api-overview)
-6. [Architecture & key decisions](#architecture--key-decisions)
-7. [Performance, scalability & limits](#performance-scalability--limits)
-8. [Edge cases & error handling](#edge-cases--error-handling)
-9. [Testing](#testing)
-10. [Assumptions](#assumptions)
-11. [Known limitations](#known-limitations)
-12. [Future improvements](#future-improvements)
+5. [Authentication & security](#authentication--security)
+6. [API overview](#api-overview)
+7. [Architecture & key decisions](#architecture--key-decisions)
+8. [Performance, scalability & limits](#performance-scalability--limits)
+9. [Edge cases & error handling](#edge-cases--error-handling)
+10. [Testing](#testing)
+11. [Assumptions](#assumptions)
+12. [Known limitations](#known-limitations)
+13. [Future improvements](#future-improvements)
 
 Deeper reference docs live in [`docs/`](docs):
-[architecture](docs/architecture.md) · [API reference](docs/api.md) · [database design](docs/database.md) ·
-[testing & manual results](docs/testing.md) · [speech pipeline spec (JSON)](docs/ai-implementation.json)
+[architecture](docs/architecture.md) · [security](docs/security.md) · [API reference](docs/api.md) ·
+[database design](docs/database.md) · [testing & manual results](docs/testing.md) ·
+[speech pipeline spec (JSON)](docs/ai-implementation.json)
 
 ---
 
@@ -62,6 +71,20 @@ Deeper reference docs live in [`docs/`](docs):
 - Health endpoint with **graceful degradation**: if FFmpeg or the model is missing, browsing and playback
   still work and the UI explains what's unavailable.
 
+**Accounts & access control**
+
+- Email/password sign-up and sign-in. Passwords are hashed with **argon2id** and checked against a
+  NIST-style policy.
+- **Short-lived JWT access tokens** (kept in memory) plus **rotating refresh tokens** in an httpOnly,
+  SameSite=Strict cookie. A replayed refresh token revokes the whole session.
+- Sign-out, password changes and account disabling take effect **immediately**, because every token is
+  bound to a server-side session.
+- **Private data per user**: other users' files, jobs and transcripts return 404. The **admin** role (the
+  first account) manages users and can view everyone's files.
+- Brute-force protection: per-account lockout and per-IP rate limiting, with error responses that don't
+  reveal whether an account exists.
+- **Session management**: list signed-in devices, revoke one, or sign out everywhere else.
+
 **Interface (frontend)**
 
 - Drag-and-drop **multi-file upload queue** with per-file progress, cancel and retry, and client-side
@@ -79,12 +102,16 @@ Deeper reference docs live in [`docs/`](docs):
   `F` fullscreen).
 - Responsive layout (mobile → desktop), automatic dark mode and accessible markup (ARIA roles, focus
   states, reduced-motion support).
+- Sign-in and sign-up pages, an account page (profile, password, active sessions), an admin user-management
+  page, and a "My files / Everyone" library switch for admins. Sessions are restored silently on reload,
+  and signing out in one tab signs out every tab.
 
 ## Tech stack
 
 | Layer          | Choice                                                                    |
 | -------------- | ------------------------------------------------------------------------- |
-| Backend        | Node.js 22+, TypeScript, Express 5, Zod (validation), Pino (logging)      |
+| Backend        | Node.js 24+, TypeScript, Express 5, Zod (validation), Pino (logging)      |
+| Auth           | `jose` (JWT), Node built-in argon2id, httpOnly refresh cookies            |
 | Media / speech | FFmpeg 8+ (`ffprobe`, `whisper` filter), whisper.cpp `ggml-base.en` model |
 | Database       | SQLite (better-sqlite3, WAL mode) with SQL migrations                     |
 | Uploads        | Multer, streaming to disk (never buffered in memory)                      |
@@ -95,7 +122,7 @@ Deeper reference docs live in [`docs/`](docs):
 
 ### Prerequisites
 
-- **Node.js 22+** (developed on Node 24)
+- **Node.js 24.7+**: its built-in `crypto.argon2` is used for password hashing
 - **FFmpeg 8 or newer built with `--enable-whisper`**. Check with `ffmpeg -hide_banner -filters | grep whisper`.
   - Windows: `winget install Gyan.FFmpeg` (the "full" build includes whisper)
   - macOS: `brew install ffmpeg` (check the filter is listed; otherwise use a build with whisper enabled)
@@ -108,7 +135,15 @@ npm run setup          # installs all workspaces + downloads the speech model (~
 npm run dev            # API on http://localhost:4000, web app on http://localhost:5173
 ```
 
-Open **http://localhost:5173** and drop in an audio or video file.
+Open **http://localhost:5173**, create an account (**the first account becomes the administrator**), and
+drop in an audio or video file.
+
+For anything beyond local development, set `JWT_SECRET` in `backend/.env`; in production the API refuses
+to start without it:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
+```
 
 Other useful scripts:
 
@@ -125,18 +160,22 @@ npm run models:download -- small.en   # optional: a larger, more accurate model
 
 Copy `backend/.env.example` to `backend/.env` to override defaults. The most relevant settings:
 
-| Variable                       | Default                     | Purpose                                                |
-| ------------------------------ | --------------------------- | ------------------------------------------------------ |
-| `FFMPEG_PATH` / `FFPROBE_PATH` | `ffmpeg` / `ffprobe`        | Binaries (use absolute paths if they aren't on `PATH`) |
-| `WHISPER_MODEL_PATH`           | `./models/ggml-base.en.bin` | Speech model file                                      |
-| `WHISPER_WINDOW_SECONDS`       | `20`                        | Audio window per inference (accuracy vs. latency)      |
-| `CHUNK_SECONDS`                | `120`                       | Checkpoint / partial-result granularity                |
-| `QUEUE_CONCURRENCY`            | `1`                         | Files transcribed in parallel                          |
-| `JOB_MAX_ATTEMPTS`             | `3`                         | Retries for transient failures                         |
-| `MAX_UPLOAD_MB`                | `2048`                      | Upload size limit                                      |
-| `SYNC_MAX_DURATION_SECONDS`    | `300`                       | Longest media accepted by `?mode=sync`                 |
-| `AUDIO_ENHANCE`                | `true`                      | High-pass + loudness normalisation before recognition  |
-| `IMPORT_DIR`                   | `./storage/inbox`           | Directory that `POST /api/media/import` may read from  |
+| Variable                       | Default                     | Purpose                                                 |
+| ------------------------------ | --------------------------- | ------------------------------------------------------- |
+| `FFMPEG_PATH` / `FFPROBE_PATH` | `ffmpeg` / `ffprobe`        | Binaries (use absolute paths if they aren't on `PATH`)  |
+| `WHISPER_MODEL_PATH`           | `./models/ggml-base.en.bin` | Speech model file                                       |
+| `WHISPER_WINDOW_SECONDS`       | `20`                        | Audio window per inference (accuracy vs. latency)       |
+| `CHUNK_SECONDS`                | `120`                       | Checkpoint / partial-result granularity                 |
+| `QUEUE_CONCURRENCY`            | `1`                         | Files transcribed in parallel                           |
+| `JOB_MAX_ATTEMPTS`             | `3`                         | Retries for transient failures                          |
+| `MAX_UPLOAD_MB`                | `2048`                      | Upload size limit                                       |
+| `SYNC_MAX_DURATION_SECONDS`    | `300`                       | Longest media accepted by `?mode=sync`                  |
+| `AUDIO_ENHANCE`                | `true`                      | High-pass + loudness normalisation before recognition   |
+| `IMPORT_DIR`                   | `./storage/inbox`           | Directory that `POST /api/media/import` may read from   |
+| `JWT_SECRET`                   | random per process (dev)    | Access-token signing key, ≥ 32 chars; required in prod  |
+| `ACCESS_TOKEN_TTL_SECONDS`     | `900`                       | Access-token lifetime                                   |
+| `REFRESH_IDLE_TTL_DAYS`        | `7`                         | Sign-out after this long without activity (max 30 days) |
+| `LOGIN_MAX_FAILURES`           | `5`                         | Failed sign-ins before a 15-minute lockout              |
 
 ## Project structure
 
@@ -152,7 +191,10 @@ Copy `backend/.env.example` to `backend/.env` to override defaults. The most rel
 │   │   │   ├── process/           safe child-process runner (timeouts, cancellation, stderr capture)
 │   │   │   └── storage/           storage abstraction (local FS today, S3-ready) + temp janitor
 │   │   ├── modules/
-│   │   │   ├── media/             upload/import, metadata, streaming, playback planning
+│   │   │   ├── auth/              users, sessions, tokens, password hashing, lockout, auth routes
+│   │   │   ├── admin/             user management + sign-up setting (admin only)
+│   │   │   ├── settings/          runtime app settings
+│   │   │   ├── media/             upload/import, ownership rules, metadata, streaming, playback planning
 │   │   │   ├── transcription/     jobs, transcripts, pipeline, sanitizer, exports
 │   │   │   ├── queue/             durable job queue + retry policy
 │   │   │   └── health/            dependency checks / capabilities
@@ -164,33 +206,76 @@ Copy `backend/.env.example` to `backend/.env` to override defaults. The most rel
 │   └── src/
 │       ├── app/                   providers, router, error boundary
 │       ├── components/            UI kit, layout, shared media components, toasts
-│       ├── features/              library · upload · media-detail · player · transcript
+│       ├── features/              auth · account · admin · library · upload · media-detail · player · transcript
 │       ├── hooks/                 data hooks (TanStack Query) + generic hooks
-│       ├── lib/                   API client, types, query keys, constants
+│       ├── lib/                   API client (bearer + silent refresh), auth session, types, query keys
 │       └── utils/                 formatting, segment search (binary search), status helpers
-├── docs/                          architecture, API, database, testing, pipeline spec
+├── docs/                          architecture, security, API, database, testing, pipeline spec
 └── scripts/                       dev runner, model downloader
 ```
+
+## Authentication & security
+
+| Concern              | How it's handled                                                                                                                                                           |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Passwords            | argon2id (OWASP parameters, upgradeable PHC strings); 10–128 characters; common passwords rejected                                                                         |
+| Access token         | HS256 JWT, 15 min, `alg`/`iss`/`aud` pinned; sent as `Authorization: Bearer`; kept **in memory** by the SPA                                                                |
+| Refresh token        | 256-bit opaque value in an `HttpOnly; SameSite=Strict; Path=/api/auth` cookie, stored **hashed**, **rotated on every use**; a replayed token revokes the whole session     |
+| Revocation           | Each access token carries its session id, which is checked on every request. Sign-out, password change, revoking a device and disabling an account take effect immediately |
+| Authorization        | Media is owner-only (admins see all). Jobs and transcripts follow their media file. Other users' resources return **404**                                                  |
+| Media in the browser | `<video src>` and download links use per-file, read-only, session-bound URL tokens, redacted from logs                                                                     |
+| Brute force          | 5 failures → 15-minute lockout (unknown emails included); per-IP rate limits; identical errors and timing for unknown emails                                               |
+| CSRF                 | Bearer auth for the API; the cookie endpoints are protected by SameSite=Strict plus an `Origin` allow-list                                                                 |
+| Hardening            | helmet headers, `no-store` on auth responses, no dependency details on public `/api/health`, upload auth checked before any bytes hit disk                                 |
+
+Design rationale, threat model and test coverage: **[docs/security.md](docs/security.md)**.
 
 ## API overview
 
 All JSON responses use one envelope: `{ "data": …, "meta"?: … }` on success and
-`{ "error": { "code", "message", "details"?, "requestId" } }` on failure.
+`{ "error": { "code", "message", "details"?, "requestId" } }` on failure. Every endpoint except
+`/api/health` and the public auth routes requires `Authorization: Bearer <accessToken>`.
 
-| Method   | Endpoint                        | Description                                                                       |
-| -------- | ------------------------------- | --------------------------------------------------------------------------------- |
-| `GET`    | `/api/health`                   | Dependency checks, capabilities, queue load, upload limits                        |
-| `POST`   | `/api/media`                    | Upload (`multipart/form-data`, field `file`). `?transcribe=false` to skip         |
-| `POST`   | `/api/media/import`             | Register a file from `IMPORT_DIR`: `{ "path": "calls/a.wav" }`                    |
-| `GET`    | `/api/media`                    | List (`page`, `pageSize`, `search`) with latest job status                        |
-| `GET`    | `/api/media/:id`                | Metadata, playback status, latest job                                             |
-| `GET`    | `/api/media/:id/content`        | Stream with HTTP Range (`variant=playback                                         | original`, `download=true`) |
-| `DELETE` | `/api/media/:id`                | Cancel any in-flight job, delete record and files                                 |
-| `POST`   | `/api/media/:id/transcriptions` | Start transcription: `?mode=async` (202 + job) or `?mode=sync` (200 + transcript) |
-| `GET`    | `/api/media/:id/transcriptions` | Job history                                                                       |
-| `GET`    | `/api/media/:id/transcript`     | Segments with timestamps (`fromMs`/`toMs` window, `format=json                    | srt                         | vtt | txt`) |
-| `GET`    | `/api/jobs/:id`                 | Status, stage, progress, chunk checkpoint, attempts, error                        |
-| `POST`   | `/api/jobs/:id/cancel`          | Cancel a queued or running job                                                    |
+**Auth & account**
+
+| Method        | Endpoint                           | Description                                                     |
+| ------------- | ---------------------------------- | --------------------------------------------------------------- |
+| `POST`        | `/api/auth/register`               | Create an account and sign in (the first account becomes admin) |
+| `POST`        | `/api/auth/login`                  | Sign in → access token in the body, refresh cookie              |
+| `POST`        | `/api/auth/refresh`                | Rotate the refresh cookie → new access token                    |
+| `POST`        | `/api/auth/logout`                 | Revoke the current session and clear the cookie                 |
+| `GET`/`PATCH` | `/api/auth/me`                     | Current user / update name                                      |
+| `POST`        | `/api/auth/password`               | Change password (signs out other sessions)                      |
+| `GET`         | `/api/auth/sessions`               | Active sessions (devices)                                       |
+| `DELETE`      | `/api/auth/sessions/:id`           | Revoke one session                                              |
+| `POST`        | `/api/auth/sessions/revoke-others` | Sign out every other device                                     |
+| `GET`         | `/api/auth/config`                 | Public: whether sign-up is open, password rules                 |
+
+**Media & transcription**
+
+| Method   | Endpoint                        | Description                                                               |
+| -------- | ------------------------------- | ------------------------------------------------------------------------- |
+| `GET`    | `/api/health`                   | Status, capabilities, limits (dependency details for admins only)         |
+| `POST`   | `/api/media`                    | Upload (`multipart/form-data`, field `file`); `?transcribe=false` to skip |
+| `POST`   | `/api/media/import`             | Admin: register a file from `IMPORT_DIR`                                  |
+| `GET`    | `/api/media`                    | List own files (`page`, `pageSize`, `search`); admins: `scope=all`        |
+| `GET`    | `/api/media/:id`                | Metadata, owner, signed playback and download links, latest job           |
+| `GET`    | `/api/media/:id/content`        | Range streaming; `variant` = playback or original; `download=true`        |
+| `DELETE` | `/api/media/:id`                | Cancel in-flight work, delete record and files                            |
+| `POST`   | `/api/media/:id/transcriptions` | Start: `?mode=async` (202 + job) or `?mode=sync` (200 + transcript)       |
+| `GET`    | `/api/media/:id/transcriptions` | Job history                                                               |
+| `GET`    | `/api/media/:id/transcript`     | Timed segments (`fromMs`/`toMs`); `format` = json, srt, vtt or txt        |
+| `GET`    | `/api/jobs/:id`                 | Status, stage, progress, chunk checkpoint, attempts, error                |
+| `POST`   | `/api/jobs/:id/cancel`          | Cancel a queued or running job                                            |
+
+**Admin**
+
+| Method        | Endpoint                               | Description                                                       |
+| ------------- | -------------------------------------- | ----------------------------------------------------------------- |
+| `GET`         | `/api/admin/users`                     | Users with file and session counts                                |
+| `PATCH`       | `/api/admin/users/:id`                 | Change `role` and/or `status` (last-admin and self-change guards) |
+| `POST`        | `/api/admin/users/:id/revoke-sessions` | Sign a user out everywhere                                        |
+| `GET`/`PATCH` | `/api/admin/settings`                  | `{ "signupEnabled": boolean }`                                    |
 
 Full request/response examples and error codes: **[docs/api.md](docs/api.md)**.
 
@@ -279,23 +364,26 @@ autoscaled workers based on queue depth.
 
 ## Edge cases & error handling
 
-| Scenario                            | Behaviour                                                                                                                |
-| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Unsupported format (`.txt`, `.exe`) | Rejected client-side, and server returns `415 UNSUPPORTED_FORMAT` before writing the file                                |
-| Corrupt / random bytes / empty file | `422 MEDIA_CORRUPTED` at upload (ffprobe validation); nothing stored                                                     |
-| Truncated / incomplete file         | Whatever FFmpeg can decode is transcribed; undecodable input fails permanently (`MEDIA_CORRUPTED`, no pointless retries) |
-| Video without an audio track        | `422 NO_AUDIO_STREAM`                                                                                                    |
-| Music / silence / tones             | Whisper's sound annotations (`[BLANK_AUDIO]`, `(eerie music)`, `♪`) are stripped, giving "No speech detected"            |
-| Poor audio quality                  | Optional high-pass + loudness normalisation; repeated-phrase hallucination loops are dropped                             |
-| Very long files (hours)             | Chunked, checkpointed, resumable; progress and partial transcript shown; per-process timeout                             |
-| Network interruption during upload  | Partial file discarded (`UPLOAD_INTERRUPTED`); UI shows retry; stale partial uploads swept at startup                    |
-| Transient processing failure        | Retried with exponential backoff and jitter (3 attempts), resuming from the checkpoint                                   |
-| Server crash / restart mid-job      | Job re-queued on startup and resumes from the last chunk                                                                 |
-| FFmpeg or model missing             | API stays up (`/api/health` = `degraded`); UI banner explains; jobs fail with `FFMPEG_UNAVAILABLE` / `MODEL_UNAVAILABLE` |
-| Browser can't play the format       | Transcoded/remuxed rendition; if that fails, the transcript is still produced and the original is downloadable           |
-| Duplicate transcription request     | `409 CONFLICT` (enforced by a partial unique index in the DB)                                                            |
-| Delete during processing            | Job cancelled, FFmpeg killed, files and temp workspace removed                                                           |
-| Path traversal on import            | `400 VALIDATION_ERROR`; only paths inside `IMPORT_DIR` are accepted                                                      |
+| Scenario                               | Behaviour                                                                                                                            |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Unsupported format (`.txt`, `.exe`)    | Rejected client-side, and server returns `415 UNSUPPORTED_FORMAT` before writing the file                                            |
+| Corrupt / random bytes / empty file    | `422 MEDIA_CORRUPTED` at upload (ffprobe validation); nothing stored                                                                 |
+| Truncated / incomplete file            | Whatever FFmpeg can decode is transcribed; undecodable input fails permanently (`MEDIA_CORRUPTED`, no pointless retries)             |
+| Video without an audio track           | `422 NO_AUDIO_STREAM`                                                                                                                |
+| Music / silence / tones                | Whisper's sound annotations (`[BLANK_AUDIO]`, `(eerie music)`, `♪`) are stripped, giving "No speech detected"                        |
+| Poor audio quality                     | Optional high-pass + loudness normalisation; repeated-phrase hallucination loops are dropped                                         |
+| Very long files (hours)                | Chunked, checkpointed, resumable; progress and partial transcript shown; per-process timeout                                         |
+| Network interruption during upload     | Partial file discarded (`UPLOAD_INTERRUPTED`); UI shows retry; stale partial uploads swept at startup                                |
+| Transient processing failure           | Retried with exponential backoff and jitter (3 attempts), resuming from the checkpoint                                               |
+| Server crash / restart mid-job         | Job re-queued on startup and resumes from the last chunk                                                                             |
+| FFmpeg or model missing                | API stays up (`/api/health` = `degraded`); UI banner explains; jobs fail with `FFMPEG_UNAVAILABLE` / `MODEL_UNAVAILABLE`             |
+| Browser can't play the format          | Transcoded/remuxed rendition; if that fails, the transcript is still produced and the original is downloadable                       |
+| Duplicate transcription request        | `409 CONFLICT` (enforced by a partial unique index in the DB)                                                                        |
+| Delete during processing               | Job cancelled, FFmpeg killed, files and temp workspace removed                                                                       |
+| Path traversal on import               | `400 VALIDATION_ERROR`; only paths inside `IMPORT_DIR` are accepted                                                                  |
+| Request without a valid token          | `401` with a specific code (`UNAUTHENTICATED`, `TOKEN_EXPIRED`, `SESSION_REVOKED`); the SPA refreshes silently or returns to sign-in |
+| Another user's file, job or transcript | `404 NOT_FOUND`, identical to a non-existent id                                                                                      |
+| Repeated wrong passwords               | `429 ACCOUNT_LOCKED` after 5 failures (15 min); per-IP `429 RATE_LIMITED`                                                            |
 
 ## Testing
 
@@ -303,13 +391,19 @@ autoscaled workers based on queue depth.
 npm test
 ```
 
-- **Backend: 118 tests.** Unit tests (parsers, sanitizer, formatters, playback planner, retry policy,
-  config); integration tests on a real SQLite schema with fake FFmpeg adapters (job repository, queue
-  retries/resume/cancel/crash-recovery, the full REST API via Supertest); and **e2e tests against real
-  FFmpeg/whisper** (auto-skipped if FFmpeg isn't installed).
-- **Frontend: 42 tests.** Binary-search segment sync, formatting, API client error mapping, upload
-  validation, and component tests for the transcript panel (highlighting, click-to-seek, search), the
-  processing card and the media table.
+- **Backend: 200 tests.**
+  - Unit tests: parsers, sanitizer, formatters, playback planner, retry policy, config, and the auth
+    primitives (argon2id, password policy, tokens).
+  - Integration tests on a real SQLite schema with fake FFmpeg adapters: job repository, queue
+    retries/resume/cancel/crash recovery, and the full REST API via Supertest.
+  - **A security suite (`auth.test.ts`, 64 tests)** that attacks the auth layer directly: forged, tampered,
+    `alg:none`, expired and wrong-audience tokens, refresh-token reuse, CSRF, lockout, enumeration,
+    instant revocation, and cross-user access on every route.
+  - **E2e tests against real FFmpeg/whisper** (auto-skipped if FFmpeg isn't installed).
+- **Frontend: 64 tests.**
+  - Binary-search segment sync, formatting, API client error mapping and upload validation.
+  - Silent token refresh (single-flight, retry, session end), route guards and open-redirect protection.
+  - Component tests for the transcript panel, sign-in form, processing card and media table.
 - **Manual scenarios and observed results:** [docs/testing.md](docs/testing.md).
 
 ## Assumptions
@@ -321,7 +415,11 @@ npm test
   languages work by switching to a multilingual model and `WHISPER_LANGUAGE`.
 - "Files will eventually come from S3" means binary storage must be swappable. It is abstracted behind
   `StorageProvider`, and the import endpoint simulates pulling from a bucket.
-- Single-tenant local deployment: no authentication or user accounts (explicitly out of scope).
+- Email/password accounts are enough for this deployment (no SSO). The SPA is served from the same
+  origin as the API (Vite proxy in development, a reverse proxy in production), so the refresh cookie
+  never needs to cross origins.
+- Files are private to their uploader; there is no sharing between users yet. Administrators can see
+  and manage everything.
 - Segment-level timestamps (a sentence or phrase) are sufficient for synchronized highlighting.
 - Real-time status updates are "future scope", so polling is used.
 
@@ -335,7 +433,11 @@ npm test
 - Uploads aren't resumable: an interrupted 2 GB upload restarts from zero (the server cleans up the partial
   file).
 - Status updates use polling (≤ 1.5 s latency), not push.
-- No authentication, rate limiting or multi-tenancy.
+- No password reset, email verification or MFA yet: these need an outbound email service (see
+  [docs/security.md](docs/security.md#5-not-implemented-and-what-it-would-take)). Until then, a forgotten
+  password needs an administrator.
+- The per-IP rate limiter is in memory (per process). Account lockouts are already stored in SQL and
+  shared across processes.
 - Very long transcripts (tens of thousands of segments) render as one list. `content-visibility` keeps it
   smooth, but true virtualization would be better.
 
@@ -350,4 +452,6 @@ npm test
 - **Live transcription** of microphone and stream input with a short-window pipeline.
 - Editable transcripts (corrections that keep timing), speaker labels, and full-text search across the
   library (SQLite FTS5 / Postgres `tsvector`).
-- Auth, per-user quotas, rate limiting, audit logs; Docker Compose for one-command setup; CI pipeline.
+- Password reset and email verification, TOTP/WebAuthn MFA, OIDC single sign-on (all can reuse the
+  existing session layer), sharing files between users, per-user quotas, and an audit-log table.
+- Docker Compose for one-command setup; CI pipeline.

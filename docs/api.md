@@ -8,6 +8,13 @@ The API is served at `http://localhost:4000` (the Vite dev server proxies `/api`
 - **Error:** `{ "error": { "code": "STRING_CODE", "message": "Human readable", "details"?: {…}, "requestId": "uuid" } }`
 - Every response carries an `X-Request-Id` header. Send your own `X-Request-Id` to correlate logs.
 - IDs are UUIDs. Times are ISO-8601 UTC. Durations and offsets are integer **milliseconds**.
+- **Authentication:** every endpoint except `GET /api/health`, `GET /api/auth/config`, `POST /api/auth/register`,
+  `POST /api/auth/login`, `POST /api/auth/refresh` and `POST /api/auth/logout` requires
+  `Authorization: Bearer <accessToken>`.
+  - `GET /api/media/:id/content` and `GET /api/media/:id/transcript` also accept `?token=<mediaToken>`, using
+    the signed links the media object returns.
+- **Authorization:** media, jobs and transcripts belonging to another user respond **404** (never 403), unless
+  the caller is an admin. Admin-only routes respond **403** to regular users.
 
 ### Error codes
 
@@ -29,6 +36,98 @@ The API is served at `http://localhost:4000` (the Vite dev server proxies `/api`
 
 Job-level error codes (in `job.error.code`) also include `PROCESS_TIMEOUT`, `JOB_CANCELLED`,
 `FFMPEG_UNAVAILABLE` and `MODEL_UNAVAILABLE`.
+
+**Authentication error codes**
+
+| HTTP | Code                               | When                                                                                                   |
+| ---- | ---------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| 401  | `UNAUTHENTICATED`                  | No token, or a malformed `Authorization` header                                                        |
+| 401  | `TOKEN_EXPIRED`                    | The access token expired; call `/api/auth/refresh` and retry                                           |
+| 401  | `INVALID_TOKEN`                    | Bad signature, wrong audience/issuer/algorithm, or an unknown refresh token                            |
+| 401  | `SESSION_REVOKED`                  | The session was signed out, revoked, expired, its user disabled, or a refresh-token reuse was detected |
+| 401  | `INVALID_CREDENTIALS`              | Wrong email or password (identical for unknown emails)                                                 |
+| 403  | `ACCOUNT_DISABLED`                 | Correct password, but the account is disabled                                                          |
+| 403  | `FORBIDDEN`                        | The authenticated user lacks the required role                                                         |
+| 403  | `SIGNUP_DISABLED`                  | An admin has closed registration                                                                       |
+| 403  | `UNTRUSTED_ORIGIN`                 | A cookie-authenticated request came from a foreign `Origin` (CSRF guard)                               |
+| 409  | `EMAIL_TAKEN`                      | Registration with an existing email                                                                    |
+| 409  | `CONFLICT` (`details.retry: true`) | Two refreshes with the same cookie raced; retry once                                                   |
+| 429  | `ACCOUNT_LOCKED`                   | Too many failed sign-ins (`details.retryAfterSeconds`)                                                 |
+| 429  | `RATE_LIMITED`                     | Per-IP limit hit (`Retry-After` header)                                                                |
+
+---
+
+## Authentication
+
+Access tokens are returned in response bodies; the refresh token is only ever set as a cookie:
+
+```
+Set-Cookie: verbatim_rt=<opaque>; Path=/api/auth; HttpOnly; SameSite=Strict; Expires=…   (+ Secure in production)
+```
+
+### `POST /api/auth/register`
+
+```json
+{ "name": "Ada Lovelace", "email": "ada@example.com", "password": "analytical engine 1843" }
+```
+
+`201` with the session body below. The first account created becomes `admin`. Passwords must be 10–128
+characters, must not be a common password, and must not contain the email's local part.
+
+### `POST /api/auth/login`
+
+```json
+{ "email": "ada@example.com", "password": "analytical engine 1843" }
+```
+
+```json
+{
+  "data": {
+    "user": {
+      "id": "…",
+      "email": "ada@example.com",
+      "name": "Ada Lovelace",
+      "role": "admin",
+      "status": "active",
+      "lastLoginAt": "…",
+      "createdAt": "…"
+    },
+    "accessToken": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9…",
+    "tokenType": "Bearer",
+    "expiresAt": "2026-12-09T12:15:00.000Z"
+  }
+}
+```
+
+### `POST /api/auth/refresh`
+
+Requires no body. The browser sends the cookie automatically. Returns the same body as login and sets a
+**rotated** cookie. Presenting an already-used refresh token revokes the session (`401 SESSION_REVOKED`).
+
+### `POST /api/auth/logout`
+
+Revokes the session identified by the cookie and/or bearer token and clears the cookie. Always `204`.
+
+### Account
+
+| Method   | Endpoint                           | Body                                             | Response                                                                                |
+| -------- | ---------------------------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| `GET`    | `/api/auth/me`                     | —                                                | User                                                                                    |
+| `PATCH`  | `/api/auth/me`                     | `{ "name": "…" }`                                | User                                                                                    |
+| `POST`   | `/api/auth/password`               | `{ "currentPassword": "…", "newPassword": "…" }` | `204`; all _other_ sessions are revoked                                                 |
+| `GET`    | `/api/auth/sessions`               | —                                                | `[{ id, current, device, ipAddress, createdAt, lastUsedAt, expiresAt }]`                |
+| `DELETE` | `/api/auth/sessions/:id`           | —                                                | `204` (`404` if it isn't yours)                                                         |
+| `POST`   | `/api/auth/sessions/revoke-others` | —                                                | `{ "revoked": 2 }`                                                                      |
+| `GET`    | `/api/auth/config`                 | —                                                | `{ "signupEnabled": true, "password": { "minLength": 10, "maxLength": 128 } }` (public) |
+
+### Admin (role `admin`)
+
+| Method          | Endpoint                               | Body                                                                | Notes                                                                                                     |
+| --------------- | -------------------------------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| `GET`           | `/api/admin/users`                     | —                                                                   | Users plus `mediaCount` and `activeSessionCount`                                                          |
+| `PATCH`         | `/api/admin/users/:id`                 | `{ "role"?: "admin" \| "user", "status"?: "active" \| "disabled" }` | Can't change yourself (`403`); can't remove the last active admin (`409`). Disabling revokes all sessions |
+| `POST`          | `/api/admin/users/:id/revoke-sessions` | —                                                                   | `{ "revoked": n }`                                                                                        |
+| `GET` / `PATCH` | `/api/admin/settings`                  | `{ "signupEnabled": boolean }`                                      |                                                                                                           |
 
 ---
 
@@ -87,11 +186,19 @@ dependencies are missing; uploads and playback may still work.
     "width": null,
     "height": null
   },
+  "owner": { "id": "…", "name": "Ada Lovelace", "email": "ada@example.com" },
   "playback": {
-    "url": "/api/media/5b13…/content",
-    "originalUrl": "/api/media/5b13…/content?variant=original",
+    "url": "/api/media/5b13…/content?token=eyJ…",
+    "originalUrl": "/api/media/5b13…/content?variant=original&token=eyJ…",
     "status": "ready",
     "converted": false
+  },
+  "links": {
+    "stream": "/api/media/5b13…/content?token=eyJ…",
+    "original": "/api/media/5b13…/content?variant=original&token=eyJ…",
+    "download": "/api/media/5b13…/content?variant=original&download=true&token=eyJ…",
+    "transcript": { "srt": "…", "vtt": "…", "txt": "…" },
+    "expiresAt": "2026-12-09T18:00:00.000Z"
   },
   "status": "completed",
   "latestJob": { "…": "Job object (see below)" },
@@ -132,11 +239,12 @@ Returns `201` with the Media object.
 
 ### `GET /api/media`
 
-| Query      | Default | Notes                                             |
-| ---------- | ------- | ------------------------------------------------- |
-| `page`     | 1       | ≥ 1                                               |
-| `pageSize` | 20      | 1–100                                             |
-| `search`   | —       | Case-insensitive substring match on the file name |
+| Query      | Default | Notes                                                         |
+| ---------- | ------- | ------------------------------------------------------------- |
+| `page`     | 1       | ≥ 1                                                           |
+| `pageSize` | 20      | 1–100                                                         |
+| `search`   | —       | Case-insensitive substring match on the file name             |
+| `scope`    | `mine`  | `all` lists every user's files (admins only; `403` otherwise) |
 
 ```json
 { "data": [{ "…": "Media" }], "meta": { "page": 1, "pageSize": 20, "total": 3, "totalPages": 1 } }
