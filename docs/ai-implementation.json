@@ -8,23 +8,32 @@
     "license": "FFmpeg LGPL/GPL; whisper.cpp MIT; Whisper model weights MIT"
   },
   "model": {
-    "default": "ggml-base.en",
-    "file": "backend/models/ggml-base.en.bin",
-    "sizeMB": 142,
+    "default": "ggml-small.en",
+    "file": "backend/models/ggml-small.en.bin",
+    "sizeMB": 488,
     "language": "en",
     "source": "https://huggingface.co/ggerganov/whisper.cpp",
-    "download": "npm run models:download [-- tiny.en | small.en | medium.en]",
+    "download": "npm run models:download [-- tiny.en | base.en | medium.en | large-v3-turbo-q5_0]",
     "alternatives": [
-      { "name": "ggml-tiny.en", "sizeMB": 75, "tradeoff": "fastest, lowest accuracy" },
       {
-        "name": "ggml-small.en",
-        "sizeMB": 466,
-        "tradeoff": "about 2–3x slower than base, more accurate"
+        "name": "ggml-tiny.en",
+        "sizeMB": 78,
+        "tradeoff": "fastest, lowest accuracy"
+      },
+      {
+        "name": "ggml-base.en",
+        "sizeMB": 148,
+        "tradeoff": "about 2.4x faster than small.en, less accurate"
+      },
+      {
+        "name": "ggml-large-v3-turbo-q5_0",
+        "sizeMB": 574,
+        "tradeoff": "more accurate and multilingual, slower"
       },
       {
         "name": "ggml-medium.en",
         "sizeMB": 1500,
-        "tradeoff": "best accuracy, needs a GPU for practical speed"
+        "tradeoff": "more accurate, needs a GPU for practical speed"
       }
     ],
     "optionalVad": {
@@ -32,7 +41,8 @@
       "enabledBy": "WHISPER_VAD_MODEL_PATH",
       "defaultEnabled": false,
       "reason": "Same output on the test clip but about 14x slower on CPU"
-    }
+    },
+    "whyDefault": "Noticeably more accurate than base.en while still practical on a CPU (~1.6x real time)"
   },
   "pipeline": [
     {
@@ -103,10 +113,20 @@
   },
   "measuredPerformance": {
     "hardware": "Intel i7-9750H (6C/12T), no GPU, Windows 11",
-    "model": "ggml-base.en",
+    "input": "125 s MP3",
     "results": [
-      { "input": "15.7 s WAV", "wallTimeSeconds": 5, "realTimeFactor": 0.32 },
-      { "input": "125 s MP3", "wallTimeSeconds": 33, "realTimeFactor": 0.26, "peakMemoryMB": 302 }
+      {
+        "model": "ggml-small.en",
+        "wallTimeSeconds": 78,
+        "realTimeFactor": 0.62,
+        "peakMemoryMB": 700
+      },
+      {
+        "model": "ggml-base.en",
+        "wallTimeSeconds": 32,
+        "realTimeFactor": 0.26,
+        "peakMemoryMB": 302
+      }
     ]
   },
   "outputs": {

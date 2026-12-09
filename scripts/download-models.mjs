@@ -2,9 +2,9 @@
 /**
  * Downloads the open-source whisper.cpp model(s) used by FFmpeg's `whisper` filter.
  *
- *   npm run models:download                 → ggml-base.en (default, ~142 MB)
- *   npm run models:download -- tiny.en      → ggml-tiny.en  (~75 MB, faster, less accurate)
- *   npm run models:download -- small.en     → ggml-small.en (~466 MB, slower, more accurate)
+ *   npm run models:download                 → ggml-small.en (default, ~488 MB)
+ *   npm run models:download -- tiny.en      → ggml-tiny.en  (~78 MB, faster, less accurate)
+ *   npm run models:download -- base.en      → ggml-base.en  (~148 MB, faster, less accurate)
  *   npm run models:download -- --vad        → also fetch the Silero VAD model
  *
  * Files are fetched once into backend/models and used fully offline afterwards.
@@ -25,7 +25,7 @@ const WHISPER_BASE_URL = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/m
 const VAD_URL = 'https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v5.1.2.bin';
 
 const args = process.argv.slice(2);
-const variant = args.find((arg) => !arg.startsWith('--')) ?? 'base.en';
+const variant = args.find((arg) => !arg.startsWith('--')) ?? 'small.en';
 
 const downloads = [{ file: `ggml-${variant}.bin`, url: `${WHISPER_BASE_URL}/ggml-${variant}.bin` }];
 

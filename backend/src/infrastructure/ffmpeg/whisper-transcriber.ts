@@ -23,7 +23,7 @@ export interface TranscribeOptions {
 }
 
 export interface Transcriber {
-  /** Short identifier stored with each transcript (e.g. `ggml-base.en`). */
+  /** Short identifier stored with each transcript (e.g. `ggml-small.en`). */
   readonly modelName: string;
   readonly language: string;
   transcribe(audioPath: string, options?: TranscribeOptions): Promise<RawSegment[]>;

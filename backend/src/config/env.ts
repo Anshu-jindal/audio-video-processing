@@ -31,7 +31,7 @@ const envSchema = z.object({
   FFMPEG_PATH: z.string().default('ffmpeg'),
   FFPROBE_PATH: z.string().default('ffprobe'),
 
-  WHISPER_MODEL_PATH: z.string().default('./models/ggml-base.en.bin'),
+  WHISPER_MODEL_PATH: z.string().default('./models/ggml-small.en.bin'),
   WHISPER_VAD_MODEL_PATH: z.string().optional(),
   WHISPER_LANGUAGE: z.string().min(2).default('en'),
   WHISPER_WINDOW_SECONDS: z.coerce.number().min(3).max(30).default(20),
