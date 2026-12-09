@@ -470,7 +470,8 @@ npm test
 - Status updates use polling (≤ 1.5 s latency), not push.
 - No password reset, email verification or MFA yet: these need an outbound email service (see
   [docs/security.md](docs/security.md#5-not-implemented-and-what-it-would-take)). Until then, a forgotten
-  password needs an administrator.
+  password cannot be recovered from the app: administrators can disable an account or sign it out, but
+  cannot set or reset passwords.
 - The per-IP rate limiter is in memory (per process). Account lockouts are already stored in SQL and
   shared across processes.
 - Very long transcripts (tens of thousands of segments) render as one list. `content-visibility` keeps it
@@ -487,6 +488,10 @@ npm test
 - **Live transcription** of microphone and stream input with a short-window pipeline.
 - Editable transcripts (corrections that keep timing), speaker labels, and full-text search across the
   library (SQLite FTS5 / Postgres `tsvector`).
-- Password reset and email verification, TOTP/WebAuthn MFA, OIDC single sign-on (all can reuse the
-  existing session layer), sharing files between users, per-user quotas, and an audit-log table.
+- **Forgot password:** a "Forgot password?" link on the sign-in page that emails a single-use, hashed,
+  short-lived (~30 min) reset link. The response is identical whether or not the email exists, so
+  accounts can't be enumerated. A successful reset signs the user out of every device using the existing
+  session revocation.
+- Email verification, TOTP/WebAuthn MFA, OIDC single sign-on (all can reuse the existing session layer),
+  sharing files between users, per-user quotas, and an audit-log table.
 - Docker Compose for one-command setup; CI pipeline.
