@@ -58,16 +58,17 @@ export class TokenService {
 
   /** Short-lived JWT sent as `Authorization: Bearer …`. Kept in memory by the SPA, never in storage. */
   signAccessToken(claims: AccessTokenClaims): Promise<SignedToken> {
-    return this.sign(
-      { sid: claims.sessionId, role: claims.role },
-      claims.userId,
-      ACCESS_AUDIENCE,
-      this.config.accessTokenTtlSeconds,
-    );
+    const issuedAt = Math.floor(Date.now() / 1000);
+
+    return this.sign({ sid: claims.sessionId, role: claims.role }, claims.userId, ACCESS_AUDIENCE, {
+      issuedAt,
+      expiresAt: issuedAt + this.config.accessTokenTtlSeconds,
+      jti: randomUUID(),
+    });
   }
 
   async verifyAccessToken(token: string): Promise<AccessTokenClaims> {
-    const payload = await this.verify(token, ACCESS_AUDIENCE);
+    const payload = await this.verify(token, ACCESS_AUDIENCE, ['jti']);
     const claims = accessClaimsSchema.safeParse(payload);
 
     if (!claims.success) throw invalidToken();
@@ -78,18 +79,29 @@ export class TokenService {
   /**
    * Media elements (`<video src>`, download links) can't send an Authorization header, so
    * they get a URL token scoped to exactly one media file, read-only, bound to the session.
+   *
+   * The token is *deterministic within a time bucket* (no jti, bucket-aligned iat/exp):
+   * every API response in the same bucket returns the identical URL. Otherwise each poll of
+   * the media endpoint would change `<video src>` and restart playback, and the browser
+   * cache could never be reused. Validity is between one and two TTLs.
    */
   signMediaToken(claims: MediaTokenClaims): Promise<SignedToken> {
+    const ttl = this.config.mediaTokenTtlSeconds;
+    const bucketStart = Math.floor(Date.now() / 1000 / ttl) * ttl;
+
     return this.sign(
       { sid: claims.sessionId, mid: claims.mediaId },
       claims.userId,
       MEDIA_AUDIENCE,
-      this.config.mediaTokenTtlSeconds,
+      {
+        issuedAt: bucketStart,
+        expiresAt: bucketStart + 2 * ttl,
+      },
     );
   }
 
   async verifyMediaToken(token: string, mediaId: string): Promise<MediaTokenClaims> {
-    const payload = await this.verify(token, MEDIA_AUDIENCE);
+    const payload = await this.verify(token, MEDIA_AUDIENCE, []);
     const claims = mediaClaimsSchema.safeParse(payload);
 
     if (!claims.success || claims.data.mid !== mediaId) throw invalidToken();
@@ -101,31 +113,34 @@ export class TokenService {
     claims: Record<string, unknown>,
     subject: string,
     audience: string,
-    ttlSeconds: number,
+    timing: { issuedAt: number; expiresAt: number; jti?: string },
   ): Promise<SignedToken> {
-    const issuedAt = Math.floor(Date.now() / 1000);
-    const expiresAt = issuedAt + ttlSeconds;
-
-    const token = await new SignJWT(claims)
+    const builder = new SignJWT(claims)
       .setProtectedHeader({ alg: ALGORITHM, typ: 'JWT' })
       .setSubject(subject)
       .setIssuer(this.config.issuer)
       .setAudience(audience)
-      .setIssuedAt(issuedAt)
-      .setExpirationTime(expiresAt)
-      .setJti(randomUUID())
-      .sign(this.config.secret);
+      .setIssuedAt(timing.issuedAt)
+      .setExpirationTime(timing.expiresAt);
 
-    return { token, expiresAt: new Date(expiresAt * 1000).toISOString() };
+    if (timing.jti) builder.setJti(timing.jti);
+
+    const token = await builder.sign(this.config.secret);
+
+    return { token, expiresAt: new Date(timing.expiresAt * 1000).toISOString() };
   }
 
-  private async verify(token: string, audience: string): Promise<JWTPayload> {
+  private async verify(
+    token: string,
+    audience: string,
+    extraRequiredClaims: string[],
+  ): Promise<JWTPayload> {
     try {
       const { payload } = await jwtVerify(token, this.config.secret, {
         algorithms: [ALGORITHM],
         issuer: this.config.issuer,
         audience,
-        requiredClaims: ['sub', 'exp', 'iat', 'jti'],
+        requiredClaims: ['sub', 'exp', 'iat', ...extraRequiredClaims],
         clockTolerance: 5,
       });
 

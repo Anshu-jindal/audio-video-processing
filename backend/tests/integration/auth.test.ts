@@ -66,6 +66,10 @@ describe('authentication', () => {
 
       expect(first.body.data.user.role).toBe('admin');
       expect(second.body.data.user.role).toBe('user');
+      // Registering signs the user in, so it counts as their first sign-in.
+      expect(
+        ctx.container.repositories.users.findByEmail('bob@example.com')?.lastLoginAt,
+      ).not.toBeNull();
     });
 
     it('returns an access token in the body and the refresh token only in a hardened cookie', async () => {

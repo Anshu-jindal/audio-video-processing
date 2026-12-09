@@ -133,8 +133,6 @@ export class AuthService {
       this.users.updatePassword(user.id, await this.hasher.hash(password), { rotated: false });
     }
 
-    this.users.recordLogin(user.id);
-
     return this.startSession(user, client);
   }
 
@@ -330,6 +328,9 @@ export class AuthService {
       { id: randomUUID(), userId: user.id, idleExpiresAt, absoluteExpiresAt, ...client },
       RefreshTokens.hash(refreshToken),
     );
+
+    // Every new session is a sign-in, whether it came from login or registration.
+    this.users.recordLogin(user.id);
 
     const access = await this.signAccess(user, session.id);
 

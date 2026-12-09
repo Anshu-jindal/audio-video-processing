@@ -76,6 +76,15 @@ describe('TokenService', () => {
     expect(new Date(expiresAt).getTime() - Date.now()).toBeGreaterThan(890_000);
   });
 
+  it('returns the same media URL token within a time bucket (stable <video src>)', async () => {
+    const claims = { userId: 'u1', sessionId: 's1', mediaId: 'm1' };
+    const first = await tokens.signMediaToken(claims);
+    const second = await tokens.signMediaToken(claims);
+
+    expect(second.token).toBe(first.token);
+    expect(new Date(first.expiresAt).getTime() - Date.now()).toBeGreaterThan(3_600_000 - 5_000);
+  });
+
   it('binds media tokens to a single media id and keeps the audiences separate', async () => {
     const media = await tokens.signMediaToken({ userId: 'u1', sessionId: 's1', mediaId: 'm1' });
     const access = await tokens.signAccessToken({ userId: 'u1', sessionId: 's1', role: 'user' });
