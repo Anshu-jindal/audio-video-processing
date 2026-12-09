@@ -211,13 +211,7 @@ export function createContainer(
     },
     authMiddleware: createAuthMiddleware(authService),
     controllers: {
-      media: new MediaController(
-        mediaService,
-        transcriptionService,
-        jobRepository,
-        userRepository,
-        authService,
-      ),
+      media: new MediaController(mediaService, transcriptionService, jobRepository, authService),
       transcription: new TranscriptionController(transcriptionService),
       auth: new AuthController(authService, settingsRepository, config.auth.cookieSecure),
       admin: new AdminController(adminService),

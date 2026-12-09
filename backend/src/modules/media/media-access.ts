@@ -1,13 +1,14 @@
 import { AppError } from '../../shared/errors/app-error.js';
-import { isAdmin, type AuthContext } from '../auth/auth.types.js';
+import type { AuthContext } from '../auth/auth.types.js';
 import type { MediaFile } from './media.types.js';
 
 /**
- * The single authorization rule for media (and, through it, jobs and transcripts):
- * owners and administrators may access a file; nobody else may.
+ * The single authorization rule for media (and, through it, jobs, transcripts, exports and
+ * streaming): only the file's owner may access it. Recordings are private, and that
+ * includes administrators: their extra powers are about managing accounts, not content.
  */
 export function canAccessMedia(actor: AuthContext, media: Pick<MediaFile, 'ownerId'>): boolean {
-  return isAdmin(actor) || media.ownerId === actor.userId;
+  return media.ownerId !== null && media.ownerId === actor.userId;
 }
 
 /**

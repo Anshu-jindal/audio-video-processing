@@ -38,8 +38,8 @@ export interface MediaListQuery {
   page: number;
   pageSize: number;
   search?: string;
-  /** Restrict to one owner; undefined lists everyone's files (administrators only). */
-  ownerId?: string;
+  /** Required: listings are always scoped to one owner (recordings are private). */
+  ownerId: string;
 }
 
 export interface Page<T> {

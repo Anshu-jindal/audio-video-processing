@@ -19,8 +19,6 @@ export interface ListMediaParams {
   page?: number;
   pageSize?: number;
   search?: string;
-  /** `all` is honoured for administrators only. */
-  scope?: 'mine' | 'all';
 }
 
 export const mediaApi = {

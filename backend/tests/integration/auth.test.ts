@@ -626,16 +626,34 @@ describe('authorization', () => {
       .expect(401);
   });
 
-  it("lets admins see everyone's files only when asking for scope=all", async () => {
-    expect((await as(admin).get('/api/media').expect(200)).body.meta.total).toBe(0);
+  it("keeps recordings private from administrators too (404, like anyone else's)", async () => {
+    const job = await as(alice).post(`/api/media/${aliceMediaId}/transcriptions`).expect(202);
 
-    const all = await as(admin).get('/api/media?scope=all').expect(200);
-    expect(all.body.data[0]).toMatchObject({ id: aliceMediaId, owner: { name: 'Alice' } });
+    // The old "everyone" listing is gone: an unknown query parameter is simply ignored.
+    for (const path of ['/api/media', '/api/media?scope=all']) {
+      expect((await as(admin).get(path).expect(200)).body.meta.total).toBe(0);
+    }
 
-    await as(admin).get(`/api/media/${aliceMediaId}`).expect(200);
-    expect((await as(bob).get('/api/media?scope=all').expect(403)).body.error.code).toBe(
-      'FORBIDDEN',
-    );
+    for (const path of [
+      `/api/media/${aliceMediaId}`,
+      `/api/media/${aliceMediaId}/content`,
+      `/api/media/${aliceMediaId}/transcript`,
+      `/api/media/${aliceMediaId}/transcript?format=txt`,
+      `/api/media/${aliceMediaId}/transcriptions`,
+      `/api/jobs/${job.body.data.id}`,
+    ]) {
+      expect((await as(admin).get(path).expect(404)).body.error.code).toBe('NOT_FOUND');
+    }
+
+    await as(admin).post(`/api/media/${aliceMediaId}/transcriptions`).expect(404);
+    await as(admin).post(`/api/jobs/${job.body.data.id}/cancel`).expect(404);
+    await as(admin).delete(`/api/media/${aliceMediaId}`).expect(404);
+    await as(alice).get(`/api/media/${aliceMediaId}`).expect(200);
+  });
+
+  it('never exposes file owners in media responses', async () => {
+    const media = await as(alice).get(`/api/media/${aliceMediaId}`).expect(200);
+    expect(media.body.data).not.toHaveProperty('owner');
   });
 
   it('restricts server-side import and admin APIs to administrators', async () => {

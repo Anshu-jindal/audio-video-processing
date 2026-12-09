@@ -65,7 +65,6 @@ export interface Media {
     transcript: { srt: string; vtt: string; txt: string };
     expiresAt: string;
   };
-  owner: { id: string; name: string; email: string } | null;
   status: MediaStatus;
   latestJob: Job | null;
   createdAt: string;

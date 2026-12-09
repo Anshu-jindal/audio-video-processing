@@ -8,7 +8,6 @@ import { AppError } from '../../shared/errors/app-error.js';
 import { ErrorCode } from '../../shared/errors/error-codes.js';
 import type { AuthService } from '../auth/auth.service.js';
 import type { AuthContext } from '../auth/auth.types.js';
-import type { UserRepository } from '../auth/user.repository.js';
 import type { JobRepository } from '../transcription/job.repository.js';
 import type { TranscriptionService } from '../transcription/transcription.service.js';
 import type { TranscriptionJob } from '../transcription/transcription.types.js';
@@ -28,7 +27,6 @@ export class MediaController {
     private readonly mediaService: MediaService,
     private readonly transcriptionService: TranscriptionService,
     private readonly jobs: JobRepository,
-    private readonly users: UserRepository,
     private readonly authService: AuthService,
   ) {}
 
@@ -137,24 +135,18 @@ export class MediaController {
     sendData(res, dto, 201);
   }
 
-  /** Decorate media with latest job, owner and per-file signed links for the caller's session. */
+  /** Decorate media with its latest job and per-file signed links for the caller's session. */
   private async present(
     auth: AuthContext,
     items: MediaFile[],
     latestJobs: Map<string, TranscriptionJob>,
   ) {
-    const ownerIds = [
-      ...new Set(items.map((media) => media.ownerId).filter((id): id is string => !!id)),
-    ];
-    const owners = this.users.findByIds(ownerIds);
-
     return Promise.all(
       items.map(async (media) => {
         const { token, expiresAt } = await this.authService.issueMediaToken(auth, media.id);
 
         return presentMedia(media, latestJobs.get(media.id) ?? null, {
           links: buildMediaLinks(media.id, token, expiresAt),
-          owner: media.ownerId ? (owners.get(media.ownerId) ?? null) : null,
         });
       }),
     );

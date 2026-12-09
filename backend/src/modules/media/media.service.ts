@@ -101,21 +101,9 @@ export class MediaService {
     return this.ingest(actor, file, 'import', (key) => this.storage.copyIn(absolutePath, key));
   }
 
-  /**
-   * Regular users always get only their own files. Administrators get their own by default
-   * and everyone's with `scope: 'all'`.
-   */
-  list(
-    actor: AuthContext,
-    query: Omit<MediaListQuery, 'ownerId'> & { scope: 'mine' | 'all' },
-  ): Page<MediaFile> {
-    if (query.scope === 'all' && !isAdmin(actor)) {
-      throw AppError.forbidden('Only administrators can list all users’ files');
-    }
-
-    const { scope, ...rest } = query;
-
-    return this.repository.list({ ...rest, ownerId: scope === 'all' ? undefined : actor.userId });
+  /** Everyone, administrators included, lists only their own files. */
+  list(actor: AuthContext, query: Omit<MediaListQuery, 'ownerId'>): Page<MediaFile> {
+    return this.repository.list({ ...query, ownerId: actor.userId });
   }
 
   getById(actor: AuthContext, id: string): MediaFile {

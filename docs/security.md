@@ -115,13 +115,14 @@ no-referrer` (set by helmet) keeps tokens out of `Referer` headers.
 
 ### Authorization
 
-- **One rule:** media belongs to its owner, and admins can access everything
-  (`media-access.ts`). Jobs and transcripts inherit access from their media file.
+- **One rule:** media is accessible only to its owner, administrators included
+  (`media-access.ts`). Admin powers cover accounts, not content: an admin sees each user's
+  file _count_ but never their recordings, transcripts or file names. Jobs and transcripts inherit access from their media file.
 - **No existence leaks:** other users' resources return **404**, never 403, so ids can't be
   probed.
 - **Enforcement is server-side on every route.** The frontend's route guards are only a
   convenience.
-- **Admin-only:** user management, the sign-up toggle, `scope=all` listings, server-side
+- **Admin-only:** user management, the sign-up toggle, server-side
   import, and dependency details on `/api/health`.
 - **Admin safety rails:** admins can't change their own role or status, and the last active
   admin can't be demoted or disabled.

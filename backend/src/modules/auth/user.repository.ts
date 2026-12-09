@@ -52,17 +52,6 @@ export class UserRepository {
     return row ? toUser(row) : null;
   }
 
-  findByIds(ids: string[]): Map<string, User> {
-    if (ids.length === 0) return new Map();
-
-    const placeholders = ids.map(() => '?').join(', ');
-    const rows = this.db
-      .prepare<string[], UserRow>(`SELECT * FROM users WHERE id IN (${placeholders})`)
-      .all(...ids);
-
-    return new Map(rows.map((row) => [row.id, toUser(row)]));
-  }
-
   listWithStats(): UserWithStats[] {
     return this.db
       .prepare<[string], UserRow & { media_count: number; active_session_count: number }>(

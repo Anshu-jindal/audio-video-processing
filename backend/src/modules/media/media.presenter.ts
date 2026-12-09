@@ -1,4 +1,3 @@
-import type { User } from '../auth/auth.types.js';
 import { presentJob } from '../transcription/transcription.presenter.js';
 import type { TranscriptionJob } from '../transcription/transcription.types.js';
 import type { MediaFile } from './media.types.js';
@@ -42,7 +41,7 @@ export function buildMediaLinks(mediaId: string, token: string, expiresAt: strin
 export function presentMedia(
   media: MediaFile,
   latestJob: TranscriptionJob | null,
-  { links, owner }: { links: MediaLinks; owner: User | null },
+  { links }: { links: MediaLinks },
 ) {
   const status: MediaStatus = latestJob?.status ?? 'idle';
   const isActive = status === 'queued' || status === 'processing';
@@ -60,7 +59,6 @@ export function presentMedia(
     id: media.id,
     name: media.originalName,
     source: media.source,
-    owner: owner ? { id: owner.id, name: owner.name, email: owner.email } : null,
     kind: media.kind,
     extension: media.extension,
     mimeType: media.mimeType,

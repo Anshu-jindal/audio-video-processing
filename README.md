@@ -79,8 +79,8 @@ Deeper reference docs live in [`docs/`](docs):
   SameSite=Strict cookie. A replayed refresh token revokes the whole session.
 - Sign-out, password changes and account disabling take effect **immediately**, because every token is
   bound to a server-side session.
-- **Private data per user**: other users' files, jobs and transcripts return 404. The **admin** role (the
-  first account) manages users and can view everyone's files.
+- **Private data per user**: other users' files, jobs and transcripts return 404. This includes admins: the
+  **admin** role (the first account) manages accounts, but cannot see anyone else's recordings.
 - Brute-force protection: per-account lockout and per-IP rate limiting, with error responses that don't
   reveal whether an account exists.
 - **Session management**: list signed-in devices, revoke one, or sign out everywhere else.
@@ -102,21 +102,21 @@ Deeper reference docs live in [`docs/`](docs):
   `F` fullscreen).
 - Responsive layout (mobile → desktop), automatic dark mode and accessible markup (ARIA roles, focus
   states, reduced-motion support).
-- Sign-in and sign-up pages, an account page (profile, password, active sessions), an admin user-management
-  page, and a "My files / Everyone" library switch for admins. Sessions are restored silently on reload,
+- Sign-in and sign-up pages, an account page (profile, password, active sessions), and an admin
+  user-management page. Sessions are restored silently on reload,
   and signing out in one tab signs out every tab.
 
 ## Tech stack
 
-| Layer          | Choice                                                                    |
-| -------------- | ------------------------------------------------------------------------- |
-| Backend        | Node.js 24+, TypeScript, Express 5, Zod (validation), Pino (logging)      |
-| Auth           | `jose` (JWT), Node built-in argon2id, httpOnly refresh cookies            |
-| Media / speech | FFmpeg 8+ (`ffprobe`, `whisper` filter), whisper.cpp `ggml-base.en` model |
-| Database       | SQLite (better-sqlite3, WAL mode) with SQL migrations                     |
-| Uploads        | Multer, streaming to disk (never buffered in memory)                      |
-| Frontend       | React 19, Vite, TypeScript, TanStack Query, React Router, Tailwind CSS 4  |
-| Testing        | Vitest, Supertest, Testing Library                                        |
+| Layer          | Choice                                                                     |
+| -------------- | -------------------------------------------------------------------------- |
+| Backend        | Node.js 24+, TypeScript, Express 5, Zod (validation), Pino (logging)       |
+| Auth           | `jose` (JWT), Node built-in argon2id, httpOnly refresh cookies             |
+| Media / speech | FFmpeg 8+ (`ffprobe`, `whisper` filter), whisper.cpp `ggml-small.en` model |
+| Database       | SQLite (better-sqlite3, WAL mode) with SQL migrations                      |
+| Uploads        | Multer, streaming to disk (never buffered in memory)                       |
+| Frontend       | React 19, Vite, TypeScript, TanStack Query, React Router, Tailwind CSS 4   |
+| Testing        | Vitest, Supertest, Testing Library                                         |
 
 ## Quick start
 
@@ -131,7 +131,7 @@ Deeper reference docs live in [`docs/`](docs):
 ### Install and run
 
 ```bash
-npm run setup          # installs all workspaces + downloads the speech model (~142 MB, once)
+npm run setup          # installs all workspaces + downloads the speech model (~488 MB, once)
 npm run dev            # API on http://localhost:4000, web app on http://localhost:5173
 ```
 
@@ -153,29 +153,61 @@ npm run typecheck      # strict TypeScript checks for both workspaces
 npm run verify         # typecheck + tests
 npm run build          # production builds (backend → dist/, frontend → dist/)
 npm start              # run the built API
-npm run models:download -- small.en   # optional: a larger, more accurate model
+npm run models:download -- large-v3-turbo-q5_0   # optional: a larger, more accurate model
 ```
 
 ### Configuration
 
 Copy `backend/.env.example` to `backend/.env` to override defaults. The most relevant settings:
 
-| Variable                       | Default                     | Purpose                                                 |
-| ------------------------------ | --------------------------- | ------------------------------------------------------- |
-| `FFMPEG_PATH` / `FFPROBE_PATH` | `ffmpeg` / `ffprobe`        | Binaries (use absolute paths if they aren't on `PATH`)  |
-| `WHISPER_MODEL_PATH`           | `./models/ggml-base.en.bin` | Speech model file                                       |
-| `WHISPER_WINDOW_SECONDS`       | `20`                        | Audio window per inference (accuracy vs. latency)       |
-| `CHUNK_SECONDS`                | `120`                       | Checkpoint / partial-result granularity                 |
-| `QUEUE_CONCURRENCY`            | `1`                         | Files transcribed in parallel                           |
-| `JOB_MAX_ATTEMPTS`             | `3`                         | Retries for transient failures                          |
-| `MAX_UPLOAD_MB`                | `2048`                      | Upload size limit                                       |
-| `SYNC_MAX_DURATION_SECONDS`    | `300`                       | Longest media accepted by `?mode=sync`                  |
-| `AUDIO_ENHANCE`                | `true`                      | High-pass + loudness normalisation before recognition   |
-| `IMPORT_DIR`                   | `./storage/inbox`           | Directory that `POST /api/media/import` may read from   |
-| `JWT_SECRET`                   | random per process (dev)    | Access-token signing key, ≥ 32 chars; required in prod  |
-| `ACCESS_TOKEN_TTL_SECONDS`     | `900`                       | Access-token lifetime                                   |
-| `REFRESH_IDLE_TTL_DAYS`        | `7`                         | Sign-out after this long without activity (max 30 days) |
-| `LOGIN_MAX_FAILURES`           | `5`                         | Failed sign-ins before a 15-minute lockout              |
+| Variable                       | Default                      | Purpose                                                 |
+| ------------------------------ | ---------------------------- | ------------------------------------------------------- |
+| `FFMPEG_PATH` / `FFPROBE_PATH` | `ffmpeg` / `ffprobe`         | Binaries (use absolute paths if they aren't on `PATH`)  |
+| `WHISPER_MODEL_PATH`           | `./models/ggml-small.en.bin` | Speech model file                                       |
+| `WHISPER_WINDOW_SECONDS`       | `20`                         | Audio window per inference (accuracy vs. latency)       |
+| `CHUNK_SECONDS`                | `120`                        | Checkpoint / partial-result granularity                 |
+| `QUEUE_CONCURRENCY`            | `1`                          | Files transcribed in parallel                           |
+| `JOB_MAX_ATTEMPTS`             | `3`                          | Retries for transient failures                          |
+| `MAX_UPLOAD_MB`                | `2048`                       | Upload size limit                                       |
+| `SYNC_MAX_DURATION_SECONDS`    | `300`                        | Longest media accepted by `?mode=sync`                  |
+| `AUDIO_ENHANCE`                | `true`                       | High-pass + loudness normalisation before recognition   |
+| `IMPORT_DIR`                   | `./storage/inbox`            | Directory that `POST /api/media/import` may read from   |
+| `JWT_SECRET`                   | random per process (dev)     | Access-token signing key, ≥ 32 chars; required in prod  |
+| `ACCESS_TOKEN_TTL_SECONDS`     | `900`                        | Access-token lifetime                                   |
+| `REFRESH_IDLE_TTL_DAYS`        | `7`                          | Sign-out after this long without activity (max 30 days) |
+| `LOGIN_MAX_FAILURES`           | `5`                          | Failed sign-ins before a 15-minute lockout              |
+
+### Choosing a speech model
+
+The service ships with **`ggml-small.en` (~488 MB)**. We chose it because it is still small enough to
+download once and run on an ordinary CPU, while being noticeably more accurate than the smaller
+`base.en` (accents, background noise, fast speech, names and jargon). It processes about 1.6× faster
+than real time on a laptop CPU. Heavier models can give better quality still, at the cost of longer
+processing time and more memory. Every alternative below is open source, runs fully offline through the
+same FFmpeg `whisper` filter, and needs no code changes:
+
+| Model                    | Size    | Accuracy vs. `small.en` | Speed on a laptop CPU | Notes                                       |
+| ------------------------ | ------- | ----------------------- | --------------------- | ------------------------------------------- |
+| `tiny.en`                | ~78 MB  | much lower              | fastest               | quick previews, low-power machines          |
+| `base.en`                | ~148 MB | lower                   | ~3.9× real time       | when speed matters more than accuracy       |
+| **`small.en`** (default) | ~488 MB | baseline                | ~1.6× real time       | best quality/speed balance on a CPU         |
+| `large-v3-turbo-q5_0`    | ~574 MB | better                  | slower                | near state-of-the-art; multilingual         |
+| `medium.en`              | ~1.5 GB | better                  | much slower           | English only                                |
+| `large-v3-turbo`         | ~1.6 GB | best                    | much slower           | unquantized turbo; multilingual             |
+| `large-v3`               | ~3.1 GB | best                    | slower than real time | multilingual; a GPU is strongly recommended |
+
+To switch, download the model and point the backend at it in `backend/.env`:
+
+```bash
+npm run models:download -- large-v3-turbo-q5_0    # or base.en, medium.en, ...
+# backend/.env
+WHISPER_MODEL_PATH=./models/ggml-large-v3-turbo-q5_0.bin
+```
+
+Two optional settings also improve accuracy with any model: `WHISPER_WINDOW_SECONDS=30` (whisper's
+native context length) and voice activity detection (`npm run models:download -- --vad`, then
+`WHISPER_VAD_MODEL_PATH=./models/ggml-silero-v5.1.2.bin`), which reduces text invented during silence
+or music. With a supported GPU, `WHISPER_USE_GPU=true` makes the larger models practical.
 
 ## Project structure
 
@@ -222,7 +254,7 @@ Copy `backend/.env.example` to `backend/.env` to override defaults. The most rel
 | Access token         | HS256 JWT, 15 min, `alg`/`iss`/`aud` pinned; sent as `Authorization: Bearer`; kept **in memory** by the SPA                                                                |
 | Refresh token        | 256-bit opaque value in an `HttpOnly; SameSite=Strict; Path=/api/auth` cookie, stored **hashed**, **rotated on every use**; a replayed token revokes the whole session     |
 | Revocation           | Each access token carries its session id, which is checked on every request. Sign-out, password change, revoking a device and disabling an account take effect immediately |
-| Authorization        | Media is owner-only (admins see all). Jobs and transcripts follow their media file. Other users' resources return **404**                                                  |
+| Authorization        | Media is owner-only, for admins too. Jobs and transcripts follow their media file. Other users' resources return **404**                                                   |
 | Media in the browser | `<video src>` and download links use per-file, read-only, session-bound URL tokens, redacted from logs                                                                     |
 | Brute force          | 5 failures → 15-minute lockout (unknown emails included); per-IP rate limits; identical errors and timing for unknown emails                                               |
 | CSRF                 | Bearer auth for the API; the cookie endpoints are protected by SameSite=Strict plus an `Origin` allow-list                                                                 |
@@ -258,8 +290,8 @@ All JSON responses use one envelope: `{ "data": …, "meta"?: … }` on success 
 | `GET`    | `/api/health`                   | Status, capabilities, limits (dependency details for admins only)         |
 | `POST`   | `/api/media`                    | Upload (`multipart/form-data`, field `file`); `?transcribe=false` to skip |
 | `POST`   | `/api/media/import`             | Admin: register a file from `IMPORT_DIR`                                  |
-| `GET`    | `/api/media`                    | List own files (`page`, `pageSize`, `search`); admins: `scope=all`        |
-| `GET`    | `/api/media/:id`                | Metadata, owner, signed playback and download links, latest job           |
+| `GET`    | `/api/media`                    | List own files (`page`, `pageSize`, `search`)                             |
+| `GET`    | `/api/media/:id`                | Metadata, signed playback and download links, latest job                  |
 | `GET`    | `/api/media/:id/content`        | Range streaming; `variant` = playback or original; `download=true`        |
 | `DELETE` | `/api/media/:id`                | Cancel in-flight work, delete record and files                            |
 | `POST`   | `/api/media/:id/transcriptions` | Start: `?mode=async` (202 + job) or `?mode=sync` (200 + transcript)       |
@@ -300,35 +332,35 @@ Full request/response examples and error codes: **[docs/api.md](docs/api.md)**.
                  SQLite: media_files · transcription_jobs · transcripts · transcript_segments
 ```
 
-| Decision                                       | Why                                                                                                                                                                                                    | Trade-off                                                                                            |
-| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
-| **FFmpeg `whisper` filter** for speech-to-text | Meets "transcribe using FFmpeg": one binary does decoding, resampling and recognition with no Python stack or native Node addon. whisper.cpp is the best open-source CPU engine available.             | Requires FFmpeg ≥ 8 built with whisper. Timestamps are per segment, not per word.                    |
-| **Fixed 20 s inference windows** (`queue=20`)  | Measured: 3 s windows cut sentences mid-word and ran _slower_. 20 s gives sentence-level segments at ~3.8× real time. Silero VAD segmentation was tested but was ~14× slower on CPU, so it's optional. | A sentence can occasionally be split at a window boundary.                                           |
-| **Normalise → chunk → transcribe**             | One decode of the source; constant memory regardless of file length; resumable checkpoints; partial results every chunk.                                                                               | Temporary disk use of ~115 MB per hour of audio.                                                     |
-| **Probe at upload, not in the worker**         | Corrupt, empty or audio-less files fail fast with a 4xx, before a job exists.                                                                                                                          | Upload latency increases by one `ffprobe` call (~100 ms).                                            |
-| **SQL-backed queue** instead of Redis/BullMQ   | Zero extra infrastructure; jobs survive restarts; `BEGIN IMMEDIATE` claiming is safe even across processes sharing the DB.                                                                             | Polling (2 s) instead of push. The `JobProcessor` interface makes swapping in BullMQ/SQS mechanical. |
-| **SQLite**                                     | Zero-setup for reviewers; WAL lets API reads proceed during worker writes. Portable schema (UUID text keys, ISO timestamps, integer ms).                                                               | Single writer. Postgres is the production move (see [database.md](docs/database.md)).                |
-| **Storage abstraction**                        | Requirement says files "will eventually come from S3". All binary I/O goes through `StorageProvider`, and keys are centralised.                                                                        | Local provider only for now.                                                                         |
-| **Ports & adapters + composition root**        | Every FFmpeg adapter sits behind an interface, so tests swap in fakes: 118 fast, deterministic backend tests plus real-FFmpeg e2e tests.                                                               | Slightly more files than a monolithic service.                                                       |
-| **Polling, not WebSockets/SSE**                | "Real-time status" is listed as future scope; React Query polling only while jobs are active is simple and robust.                                                                                     | Up to ~1.5 s status latency.                                                                         |
+| Decision                                       | Why                                                                                                                                                                                                                              | Trade-off                                                                                            |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| **FFmpeg `whisper` filter** for speech-to-text | Meets "transcribe using FFmpeg": one binary does decoding, resampling and recognition with no Python stack or native Node addon. whisper.cpp is the best open-source CPU engine available.                                       | Requires FFmpeg ≥ 8 built with whisper. Timestamps are per segment, not per word.                    |
+| **Fixed 20 s inference windows** (`queue=20`)  | Measured: 3 s windows cut sentences mid-word and ran _slower_. 20 s gives sentence-level segments at ~3.8× real time (measured with `base.en`). Silero VAD segmentation was tested but was ~14× slower on CPU, so it's optional. | A sentence can occasionally be split at a window boundary.                                           |
+| **Normalise → chunk → transcribe**             | One decode of the source; constant memory regardless of file length; resumable checkpoints; partial results every chunk.                                                                                                         | Temporary disk use of ~115 MB per hour of audio.                                                     |
+| **Probe at upload, not in the worker**         | Corrupt, empty or audio-less files fail fast with a 4xx, before a job exists.                                                                                                                                                    | Upload latency increases by one `ffprobe` call (~100 ms).                                            |
+| **SQL-backed queue** instead of Redis/BullMQ   | Zero extra infrastructure; jobs survive restarts; `BEGIN IMMEDIATE` claiming is safe even across processes sharing the DB.                                                                                                       | Polling (2 s) instead of push. The `JobProcessor` interface makes swapping in BullMQ/SQS mechanical. |
+| **SQLite**                                     | Zero-setup for reviewers; WAL lets API reads proceed during worker writes. Portable schema (UUID text keys, ISO timestamps, integer ms).                                                                                         | Single writer. Postgres is the production move (see [database.md](docs/database.md)).                |
+| **Storage abstraction**                        | Requirement says files "will eventually come from S3". All binary I/O goes through `StorageProvider`, and keys are centralised.                                                                                                  | Local provider only for now.                                                                         |
+| **Ports & adapters + composition root**        | Every FFmpeg adapter sits behind an interface, so tests swap in fakes: 118 fast, deterministic backend tests plus real-FFmpeg e2e tests.                                                                                         | Slightly more files than a monolithic service.                                                       |
+| **Polling, not WebSockets/SSE**                | "Real-time status" is listed as future scope; React Query polling only while jobs are active is simple and robust.                                                                                                               | Up to ~1.5 s status latency.                                                                         |
 
 More detail, including the job state machine and sequence diagrams: **[docs/architecture.md](docs/architecture.md)**.
 
 ## Performance, scalability & limits
 
-Measured on an Intel i7-9750H (6 cores / 12 threads, no GPU), `ggml-base.en`:
+Measured on an Intel i7-9750H (6 cores / 12 threads, no GPU), transcribing the same 2 min 5 s MP3:
 
-| Input                    | Wall time (end to end) | Speed vs real time | Peak memory (whisper process) |
-| ------------------------ | ---------------------- | ------------------ | ----------------------------- |
-| 15.7 s WAV               | ~5 s                   | ~3×                | —                             |
-| 2 min 5 s MP3 (2 chunks) | ~33 s                  | **~3.8×**          | **~300 MB**                   |
+| Model                | Wall time | Speed vs real time | Peak memory (FFmpeg + whisper) |
+| -------------------- | --------- | ------------------ | ------------------------------ |
+| `small.en` (default) | ~78 s     | **~1.6×**          | **~700 MB**                    |
+| `base.en`            | ~32 s     | ~3.9×              | ~300 MB                        |
 
 **How large files are handled**
 
 - Uploads stream straight to disk, so server memory is flat whatever the file size. The default limit is
   2 GB (`MAX_UPLOAD_MB`); the real ceiling is disk space.
 - Processing memory is bounded: FFmpeg streams the source, and whisper holds one 20 s window at a time
-  (~300 MB per worker), independent of file length.
+  (~700 MB per worker with `small.en`), independent of file length.
 - A multi-hour file is chunked (120 s by default). Each chunk commits atomically with a checkpoint, so a
   crash or transient error after hour 2 resumes at hour 2, not zero. Users see text appear progressively.
 - Disk: original file + temporary 16 kHz WAV chunks (~115 MB per hour of audio, deleted when the job ends)
@@ -338,7 +370,8 @@ Measured on an Intel i7-9750H (6 cores / 12 threads, no GPU), `ggml-base.en`:
 
 - `QUEUE_CONCURRENCY` caps parallel jobs, because transcription is CPU-bound and oversubscribing slows
   every job. Additional files wait in the durable queue (FIFO, with backoff for retries).
-- At ~3.8× real time per worker on this laptop, one worker clears ~90 hours of audio per day. Scale
+- At ~1.6× real time per worker on this laptop (`small.en`), one worker clears ~38 hours of audio per day
+  (~90 hours with `base.en`). Scale
   vertically (GPU: `WHISPER_USE_GPU=true` gives 10–30× real time) or horizontally (N worker processes
   sharing the queue; with Postgres, use `FOR UPDATE SKIP LOCKED`).
 
@@ -346,7 +379,7 @@ Measured on an Intel i7-9750H (6 cores / 12 threads, no GPU), `ggml-base.en`:
 
 | Option                   | Faster ⟵ ⟶ More accurate                                                            |
 | ------------------------ | ----------------------------------------------------------------------------------- |
-| Model                    | `tiny.en` (75 MB) → `base.en` (142 MB, default) → `small.en` (466 MB) → `medium.en` |
+| Model                    | `tiny.en` (78 MB) → `base.en` (148 MB) → `small.en` (488 MB, default) → `medium.en` |
 | `WHISPER_WINDOW_SECONDS` | smaller = lower latency but more boundary errors; 20–30 = best context              |
 | `WHISPER_VAD_MODEL_PATH` | off (default) → Silero VAD for speech-aware segmentation (slower)                   |
 | `AUDIO_ENHANCE`          | helps noisy or quiet recordings at negligible cost                                  |
@@ -357,7 +390,8 @@ window (~3–5 s) and push segments over SSE/WebSocket. This would need a GPU fo
 See [docs/architecture.md](docs/architecture.md#real-time-transcription).
 
 **Cost & infrastructure (rough).** CPU-only: a 4–8 vCPU instance (~$0.15–0.30/h on-demand) transcribes
-~3–4 hours of audio per hour per worker with `base.en`, so well under $0.10 per audio-hour, with no
+~1.5 hours of audio per hour per worker with `small.en` (~4 with `base.en`), so roughly $0.10–0.20 per
+audio-hour, with no
 per-minute API fees. GPU (e.g. a T4, ~$0.35–0.55/h) increases throughput by an order of magnitude
 and enables larger models. Production also needs object storage (S3), Postgres, a queue (SQS/Redis) and
 autoscaled workers based on queue depth.
@@ -418,8 +452,9 @@ npm test
 - Email/password accounts are enough for this deployment (no SSO). The SPA is served from the same
   origin as the API (Vite proxy in development, a reverse proxy in production), so the refresh cookie
   never needs to cross origins.
-- Files are private to their uploader; there is no sharing between users yet. Administrators can see
-  and manage everything.
+- Files are private to their uploader; there is no sharing between users yet. Administrators manage
+  accounts (roles, disabling, sessions, sign-ups) but cannot access other users' recordings or
+  transcripts. They see only a per-user file count.
 - Segment-level timestamps (a sentence or phrase) are sufficient for synchronized highlighting.
 - Real-time status updates are "future scope", so polling is used.
 

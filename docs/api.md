@@ -145,7 +145,7 @@ Revokes the session identified by the cookie and/or bearer token and clears the 
       "ffmpeg": { "ok": true, "detail": "ffmpeg version 9.1-full_build…" },
       "ffprobe": { "ok": true, "detail": "ffprobe version 9.1…" },
       "whisperFilter": { "ok": true, "detail": "whisper filter available" },
-      "model": { "ok": true, "detail": "/…/models/ggml-base.en.bin" }
+      "model": { "ok": true, "detail": "/…/models/ggml-small.en.bin" }
     },
     "queue": { "running": 0, "concurrency": 1 },
     "limits": {
@@ -186,7 +186,6 @@ dependencies are missing; uploads and playback may still work.
     "width": null,
     "height": null
   },
-  "owner": { "id": "…", "name": "Ada Lovelace", "email": "ada@example.com" },
   "playback": {
     "url": "/api/media/5b13…/content?token=eyJ…",
     "originalUrl": "/api/media/5b13…/content?variant=original&token=eyJ…",
@@ -239,12 +238,13 @@ Returns `201` with the Media object.
 
 ### `GET /api/media`
 
-| Query      | Default | Notes                                                         |
-| ---------- | ------- | ------------------------------------------------------------- |
-| `page`     | 1       | ≥ 1                                                           |
-| `pageSize` | 20      | 1–100                                                         |
-| `search`   | —       | Case-insensitive substring match on the file name             |
-| `scope`    | `mine`  | `all` lists every user's files (admins only; `403` otherwise) |
+| Query      | Default | Notes                                             |
+| ---------- | ------- | ------------------------------------------------- |
+| `page`     | 1       | ≥ 1                                               |
+| `pageSize` | 20      | 1–100                                             |
+| `search`   | —       | Case-insensitive substring match on the file name |
+
+Always lists the caller's own files only, administrators included.
 
 ```json
 { "data": [{ "…": "Media" }], "meta": { "page": 1, "pageSize": 20, "total": 3, "totalPages": 1 } }
@@ -287,7 +287,7 @@ transcripts and segments) and removes all stored files. Returns `204`.
   "attempts": 1,
   "maxAttempts": 3,
   "chunks": { "total": 6, "completed": 2 },
-  "model": "ggml-base.en",
+  "model": "ggml-small.en",
   "language": "en",
   "error": null,
   "startedAt": "…",
@@ -345,7 +345,7 @@ Returns the current transcript.
     "status": "completed",
     "isPartial": false,
     "language": "en",
-    "model": "ggml-base.en",
+    "model": "ggml-small.en",
     "segmentCount": 4,
     "wordCount": 40,
     "createdAt": "…",

@@ -90,12 +90,12 @@ export class MediaRepository {
 
   list({ page, pageSize, search, ownerId }: MediaListQuery): Page<MediaFile> {
     const conditions = [
-      ...(ownerId !== undefined ? ['owner_id = @ownerId'] : []),
+      'owner_id = @ownerId',
       ...(search ? [`original_name LIKE @pattern ESCAPE '\\'`] : []),
     ];
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const where = `WHERE ${conditions.join(' AND ')}`;
     const params = {
-      ownerId: ownerId ?? null,
+      ownerId,
       pattern: search ? toLikePattern(search) : null,
       limit: pageSize,
       offset: (page - 1) * pageSize,

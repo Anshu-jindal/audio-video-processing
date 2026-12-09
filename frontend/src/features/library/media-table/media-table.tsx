@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { MediaKindIcon } from '@/components/media/media-kind-icon';
 import { MediaStatusBadge } from '@/components/media/media-status-badge';
-import { Avatar } from '@/components/ui/avatar';
 import { IconButton } from '@/components/ui/button';
 import { DropdownMenu } from '@/components/ui/dropdown-menu';
 import { ProgressBar } from '@/components/ui/progress-bar';
@@ -14,11 +13,9 @@ import { describeProgress, isActiveStatus } from '@/utils/media-status';
 export interface MediaTableProps {
   items: Media[];
   onDelete: (media: Media) => void;
-  /** Admin "Everyone" view: show who owns each file. */
-  showOwner?: boolean;
 }
 
-export function MediaTable({ items, onDelete, showOwner = false }: MediaTableProps) {
+export function MediaTable({ items, onDelete }: MediaTableProps) {
   const navigate = useNavigate();
 
   return (
@@ -29,11 +26,6 @@ export function MediaTable({ items, onDelete, showOwner = false }: MediaTablePro
             <th scope="col" className="py-2.5 pr-3 pl-5 font-medium">
               File
             </th>
-            {showOwner && (
-              <th scope="col" className="hidden px-3 py-2.5 font-medium sm:table-cell">
-                Owner
-              </th>
-            )}
             <th scope="col" className="hidden px-3 py-2.5 font-medium md:table-cell">
               Duration
             </th>
@@ -80,21 +72,6 @@ export function MediaTable({ items, onDelete, showOwner = false }: MediaTablePro
                   </div>
                 </div>
               </td>
-
-              {showOwner && (
-                <td className="hidden px-3 py-3 sm:table-cell">
-                  {media.owner ? (
-                    <div className="flex items-center gap-2" title={media.owner.email}>
-                      <Avatar name={media.owner.name} size="sm" />
-                      <span className="max-w-32 truncate text-[13px] text-fg-muted">
-                        {media.owner.name}
-                      </span>
-                    </div>
-                  ) : (
-                    <span className="text-[13px] text-fg-subtle">—</span>
-                  )}
-                </td>
-              )}
 
               <td className="hidden px-3 py-3 text-[13px] text-fg-muted tabular-nums md:table-cell">
                 {formatDuration(media.durationMs)}
