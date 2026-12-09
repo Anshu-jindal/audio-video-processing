@@ -115,7 +115,7 @@ export function RegisterPage() {
           value={form.password}
           onChange={update('password')}
           error={errors.password}
-          hint={<PasswordStrength password={form.password} />}
+          hint={<PasswordStrength password={form.password} email={form.email} name={form.name} />}
         />
 
         <Button

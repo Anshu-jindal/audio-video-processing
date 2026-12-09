@@ -8,6 +8,7 @@ import { Card, CardHeader } from '@/components/ui/card';
 import { PasswordField } from '@/components/ui/text-field';
 import { authApi } from '@/lib/api/endpoints';
 import { queryKeys } from '@/lib/query-keys';
+import { useAuth } from '../auth/auth-context';
 import { describeAuthError } from '../auth/auth-errors';
 import { PASSWORD_MIN_LENGTH, PasswordStrength } from '../auth/password-strength';
 
@@ -16,6 +17,7 @@ const EMPTY = { current: '', next: '', confirm: '' };
 export function PasswordCard() {
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState<string | null>(null);
+  const { user } = useAuth();
   const toast = useToast();
   const queryClient = useQueryClient();
 
@@ -72,7 +74,7 @@ export function PasswordCard() {
             label="New password"
             autoComplete="new-password"
             required
-            hint={<PasswordStrength password={form.next} />}
+            hint={<PasswordStrength password={form.next} email={user?.email} name={user?.name} />}
             {...field('next')}
           />
           <PasswordField

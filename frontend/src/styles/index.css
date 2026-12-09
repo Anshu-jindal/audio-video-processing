@@ -151,6 +151,12 @@
 }
 
 @layer base {
+  /* PasswordField has its own show/hide toggle; hide Edge's built-in one. */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+
   html {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
